@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Long Is a Reply? · What Will It Cost?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef0f6; --card:#ffffff; --ink:#191c2b; --soft:#5d6380; --line:#dde1ec;
+  --tok:#5b4bff; --tok-soft:#e7e4ff; --money:#0f8a5f; --money-soft:#dcf5ea;
+  --short:#38bdf8; --med:#8b5cf6; --long:#f97316;
+  --board:#233a2f; --chalk:#f3f1e6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(ellipse at 25% 35%, #ffffff 0%, var(--bg) 60%);color:var(--ink);font-family:'Manrope',system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto 1fr auto;height:100vh}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 28px}
+header a{color:var(--soft);text-decoration:none;font-weight:700}
+header a:hover{color:var(--ink)}
+.ep{font-weight:800;color:var(--soft);font-size:15px;letter-spacing:.02em}
+.ep b{color:var(--tok)}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--soft);border-radius:999px;padding:6px 14px;font-size:14px}
+.ghost:hover{color:var(--ink);border-color:var(--soft)}
+
+/* ---------- chat window ---------- */
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:14px;padding:0 18px}
+.chat{width:min(42vw,580px);height:min(56vh,470px);background:var(--card);border-radius:22px;box-shadow:0 20px 50px rgba(30,35,80,.14),0 0 0 1px var(--line);display:flex;flex-direction:column;overflow:hidden}
+.chat .top{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.chat .av{width:30px;height:30px;border-radius:50%;background:conic-gradient(from 200deg,var(--tok),#a78bfa,var(--short),var(--tok));}
+.chat .nm{font-weight:800;font-size:15px}
+.chat .st{font-size:12px;color:var(--money);font-weight:700}
+.msgs{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:14px;overflow:hidden}
+.msg{max-width:82%;border-radius:16px;padding:10px 14px;animation:rise .25s ease}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.msg.user{align-self:flex-end;background:var(--tok);color:#fff;font-weight:600;font-size:15px;border-bottom-right-radius:5px}
+.msg.bot{align-self:flex-start;background:#f3f4f9;border-bottom-left-radius:5px;width:82%}
+.lines{display:flex;flex-direction:column;gap:6px;max-height:calc(var(--maxl,12) * 14px);overflow:hidden;position:relative}
+.lines.clip::after{content:"";position:absolute;left:0;right:0;bottom:0;height:24px;background:linear-gradient(transparent,#f3f4f9)}
+.ln{height:8px;border-radius:4px;background:#cfd3e3}
+.msg.bot .foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--soft)}
+.tag{font-family:'Manrope',sans-serif;font-weight:800;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;color:#fff}
+.tag.short{background:var(--short)} .tag.med{background:var(--med)} .tag.long{background:var(--long)}
+.meter{width:min(42vw,580px);display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.meter>div{background:var(--card);border-radius:14px;padding:10px 14px;box-shadow:0 0 0 1px var(--line)}
+.meter .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);font-weight:800}
+.meter .v{font-family:'JetBrains Mono',monospace;font-size:clamp(20px,2vw,28px);font-weight:700}
+.meter .tokv{color:var(--tok)} .meter .monv{color:var(--money)}
+.ff{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:rgba(255,255,255,.86);font-weight:800;font-size:22px;color:var(--tok)}
+.ff.on{display:flex}
+.ff .spark{display:flex;gap:3px;align-items:flex-end;height:60px}
+.ff .spark i{width:8px;border-radius:2px;background:var(--tok);animation:spark .5s ease-in-out infinite alternate}
+@keyframes spark{from{height:10%}to{height:100%}}
+
+/* ---------- panel / scenes ---------- */
+.panel{position:relative;padding:10px 44px 10px 12px;min-height:0;display:flex;align-items:center}
+.scene{display:none;width:100%}
+.scene.active{display:block;animation:fadeIn .45s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.kicker{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--tok);font-weight:800;margin-bottom:12px}
+h1.q{font-size:clamp(24px,2.6vw,40px);line-height:1.2;margin:0 0 16px;font-weight:800}
+.sizes{border-collapse:collapse;font-size:clamp(17px,1.6vw,23px);margin:0 0 18px}
+.sizes th{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);text-align:left;padding:4px 22px 6px 0}
+.sizes td{padding:6px 22px 6px 0;font-weight:700}
+.sizes td.n{font-family:'JetBrains Mono',monospace}
+.q2{font-size:clamp(18px,1.8vw,26px);line-height:1.4;margin:0;font-weight:600;color:var(--soft)}
+.q2 b{color:var(--ink)}
+h2{font-size:clamp(22px,2.3vw,34px);line-height:1.2;margin:0 0 20px;font-weight:800}
+.t{color:var(--tok)} .m{color:var(--money)}
+.lead{font-size:clamp(17px,1.5vw,21px);line-height:1.5;color:var(--soft);margin:0 0 18px}
+.lead b{color:var(--ink)}
+
+.choices{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 22px}
+.choice{background:var(--card);border:2px solid var(--line);color:var(--ink);border-radius:14px;padding:14px 24px;font-size:clamp(20px,2vw,30px);font-weight:800;font-family:'JetBrains Mono',monospace;transition:.15s}
+.choice:hover{border-color:var(--tok)}
+.choice.on{background:var(--tok);color:#fff;border-color:var(--tok);transform:translateY(-3px)}
+
+.go{background:var(--tok);color:#fff;border:none;border-radius:14px;padding:14px 32px;font-weight:800;font-size:clamp(18px,1.8vw,24px);box-shadow:0 8px 20px rgba(91,75,255,.3)}
+.go:active{transform:translateY(2px)}
+.go:disabled,.btns button:disabled{opacity:.4;cursor:default}
+.strip{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 16px;min-height:40px;align-items:center}
+.chip{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;padding:6px 10px;border-radius:9px;color:#fff;animation:fadeIn .3s}
+.chip.short{background:var(--short)} .chip.med{background:var(--med)} .chip.long{background:var(--long)}
+.note{font-size:clamp(16px,1.4vw,20px);color:var(--soft);line-height:1.5;margin:0;transition:opacity .4s}
+.note b{color:var(--ink)}
+.hidden{opacity:0}
+
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.btns button{background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:9px 16px;font-weight:800;font-size:17px}
+.btns button:not(.ghost):hover:not(:disabled){border-color:var(--tok);color:var(--tok)}
+.btns .ghost{font-size:14px;border-width:1px;padding:8px 15px;margin-left:auto;border-radius:999px}
+.stats{display:grid;grid-template-columns:1fr 1.2fr 1.2fr 1fr;gap:10px;margin-bottom:12px}
+.stats>div{background:var(--card);border-radius:12px;padding:9px 12px;box-shadow:0 0 0 1px var(--line)}
+.slab{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin-bottom:2px;font-weight:800}
+.val{font-family:'JetBrains Mono',monospace;font-size:clamp(17px,1.7vw,25px);font-weight:700}
+.stats .avg{background:var(--tok);box-shadow:none} .stats .avg .slab{color:#d9d4ff} .stats .avg .val{color:#fff}
+.stats .bill .val{color:var(--money)}
+.longrow{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-bottom:10px}
+canvas{width:100%;height:min(27vh,240px);display:block;background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+.outs{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.out .top{display:flex;justify-content:space-between;font-size:14px;font-weight:800;margin-bottom:3px}
+.out .top span:last-child{font-family:'JetBrains Mono',monospace;color:var(--soft)}
+.out .track{height:12px;background:#eef0f6;border-radius:6px;overflow:hidden}
+.out .fill{height:100%;width:0;transition:width .15s}
+
+/* ---------- chalkboard (same look as the first app) ---------- */
+.board{background:var(--board);border:10px solid #6b4a2b;border-radius:8px;padding:16px 26px 14px;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 10px 30px rgba(0,0,0,.2);
+  font-family:'Kalam',cursive;color:var(--chalk)}
+.tbl{display:grid;grid-template-columns:1.1fr .7fr 1.3fr;row-gap:2px;align-items:center}
+.th{font-size:clamp(21px,2vw,30px);font-weight:700;border-bottom:3px solid rgba(243,241,230,.7);padding-bottom:1px;text-align:center}
+.td{font-size:clamp(20px,1.9vw,28px);text-align:center;border-radius:8px;transition:background .2s}
+.td small{font-size:.58em;opacity:.75;margin-left:6px}
+.td.rowhl{background:rgba(255,255,255,.08)}
+.rv{opacity:0;transform:translateY(6px);transition:opacity .45s,transform .45s}
+.rv.on{opacity:1;transform:none}
+.rv.d1.on{transition-delay:.5s} .rv.d2.on{transition-delay:1s}
+.sum{margin-top:8px;font-size:clamp(21px,2vw,30px);text-align:right;padding-right:6px}
+.partb{margin-top:10px;border-top:2px dashed rgba(243,241,230,.35);padding-top:8px;font-size:clamp(19px,1.8vw,27px)}
+.partb .lbl{font-size:.75em;opacity:.75;margin-right:8px}
+.circ{display:inline-block;border:3px solid #ffd877;border-radius:50%;padding:0 12px;transform:rotate(-4deg);color:#ffd877}
+.cap{margin-top:12px;font-size:clamp(16px,1.4vw,20px);line-height:1.45;color:var(--soft);min-height:4.4em}
+.cap b{color:var(--ink)}
+
+/* ---------- payoff ---------- */
+.bigline{font-size:clamp(20px,2.1vw,30px);font-weight:800;margin:0 0 10px;line-height:1.3}
+#chart2{height:min(22vh,200px);margin-bottom:12px}
+.contrib{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line);padding:12px 14px;margin-bottom:10px}
+.contrib .h{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);font-weight:800;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.cbar{display:flex;height:34px;border-radius:8px;overflow:hidden}
+.cbar div{display:flex;align-items:center;justify-content:center;color:#fff;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:14px;transition:flex-grow .6s ease;white-space:nowrap;overflow:hidden}
+.ckeys{display:flex;gap:16px;font-size:13px;color:var(--soft);font-weight:700;margin-top:6px;flex-wrap:wrap}
+.toggle{background:var(--card);border:2px solid var(--long);color:var(--long);border-radius:999px;padding:5px 14px;font-weight:800;font-size:13px;letter-spacing:0;text-transform:none}
+.toggle.on{background:var(--long);color:#fff}
+
+/* ---------- footer ---------- */
+footer{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:22px;padding:10px 28px 16px}
+.nav{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:10px 22px;font-weight:800;font-size:16px}
+.nav:disabled{opacity:.35;cursor:default}
+.nav.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.dots{display:flex;gap:9px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);border:none;padding:0}
+.dot.on{background:var(--tok);transform:scale(1.3)}
+
+@media (max-width:860px){
+  body{overflow:auto}
+  .app{display:block;height:auto}
+  header{padding:10px 16px}
+  .ep{display:none}
+  .chat,.meter{width:94vw}
+  .chat{height:380px}
+  .panel{padding:10px 18px 20px}
+  footer{position:sticky;bottom:0;background:rgba(238,240,246,.96);gap:12px;padding:10px}
+  .stats{grid-template-columns:1fr 1fr}
+  .longrow{grid-template-columns:1fr}
+  .board{padding:12px;border-width:7px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a href="../index.html">← All problems</a>
+    <div class="ep">Problem 1 · <b>How Long Is a Reply?</b></div>
+    <button id="soundBtn" class="ghost">Sound: on</button>
+  </header>
+
+  <div class="stage">
+    <div class="chat" style="position:relative">
+      <div class="top"><div class="av"></div><div><div class="nm">Assistant</div><div class="st" id="status">● online</div></div></div>
+      <div class="msgs" id="msgs"><div class="msg bot" style="width:auto">Hi! Ask me anything. 👋</div></div>
+      <div class="ff" id="ff"><div class="spark" id="spark"></div><div id="ffText">Fast-forward</div></div>
+    </div>
+    <div class="meter">
+      <div><div class="k">This reply</div><div class="v tokv" id="mTok">0 tokens</div></div>
+      <div><div class="k">Cost of this reply</div><div class="v monv" id="mCost">$0.0000</div></div>
+    </div>
+  </div>
+
+  <main class="panel">
+    <!-- 0 -->
+    <section class="scene">
+      <div class="kicker">The question</div>
+      <h1 class="q">A chatbot's replies come in three sizes. AI companies count text in <span class="t">tokens</span> and charge by the token.</h1>
+      <table class="sizes">
+        <tr><th>Reply</th><th>Tokens</th><th>How often</th></tr>
+        <tr><td><span class="tag short">short</span></td><td class="n">100</td><td class="n">50%</td></tr>
+        <tr><td><span class="tag med">medium</span></td><td class="n">400</td><td class="n">30%</td></tr>
+        <tr><td><span class="tag long">long</span></td><td class="n">1,000</td><td class="n">20%</td></tr>
+      </table>
+      <p class="q2">(a) What's the <b>expected length</b> of a reply? (b) The chatbot sends <b>10,000 replies a day</b>, and the model costs <b class="m">$2 per million tokens</b>. What's the expected daily bill?</p>
+    </section>
+
+    <!-- 1 -->
+    <section class="scene">
+      <div class="kicker">Gut check</div>
+      <h2>No math yet. Over thousands of replies, about how many tokens is the <span class="t">average</span> reply?</h2>
+      <div class="choices">
+        <button class="choice">300</button>
+        <button class="choice">370</button>
+        <button class="choice">500</button>
+        <button class="choice">1,000</button>
+      </div>
+      <p class="lead">Lock in a guess. We'll check it at the end.</p>
+    </section>
+
+    <!-- 2 -->
+    <section class="scene">
+      <div class="kicker">One reply</div>
+      <h2>Send the chatbot a message. How long will its reply be?</h2>
+      <button id="sendOne" class="go">Send a message</button>
+      <div class="strip" id="strip"></div>
+      <p class="note hidden" id="oneNote">You can't tell ahead of time. A reply is <b>100</b>, <b>400</b>, or <b>1,000</b> tokens, and a long one costs <b>10 times</b> as much as a short one.</p>
+    </section>
+
+    <!-- 3 -->
+    <section class="scene">
+      <div class="kicker">The long run</div>
+      <h2>Now run the chatbot for real. Watch the average reply length.</h2>
+      <div class="btns">
+        <button data-n="100">×100 replies</button>
+        <button data-n="1000">×1,000</button>
+        <button data-n="10000">×10,000 (one day)</button>
+        <button id="reset" class="ghost">Reset</button>
+      </div>
+      <div class="stats">
+        <div><span class="slab">Replies</span><span class="val" id="sN">0</span></div>
+        <div><span class="slab">Total tokens</span><span class="val" id="sTok">0</span></div>
+        <div class="avg"><span class="slab">Avg tokens / reply</span><span class="val" id="sAvg">—</span></div>
+        <div class="bill"><span class="slab">Bill so far</span><span class="val" id="sBill">$0.00</span></div>
+      </div>
+      <div class="longrow">
+        <canvas id="chart1"></canvas>
+        <div class="outs" id="outs"></div>
+      </div>
+      <p class="note">Average = total tokens ÷ replies. Bill = tokens ÷ 1,000,000 × $2.</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="scene">
+      <div class="kicker">On paper</div>
+      <div class="board">
+        <div class="tbl">
+          <div class="th rv" data-s="1">X tokens</div>
+          <div class="th rv" data-s="2">p(X)</div>
+          <div class="th rv" data-s="3">X · p(X)</div>
+
+          <div class="td rv" data-s="1" data-row="0">100<small>short</small></div>
+          <div class="td rv" data-s="2" data-row="0">0.5</div>
+          <div class="td rv" data-s="3" data-row="0">100 · 0.5 = 50</div>
+
+          <div class="td rv d1" data-s="1" data-row="1">400<small>medium</small></div>
+          <div class="td rv d1" data-s="2" data-row="1">0.3</div>
+          <div class="td rv d1" data-s="3" data-row="1">400 · 0.3 = 120</div>
+
+          <div class="td rv d2" data-s="1" data-row="2">1,000<small>long</small></div>
+          <div class="td rv d2" data-s="2" data-row="2">0.2</div>
+          <div class="td rv d2" data-s="3" data-row="2">1,000 · 0.2 = 200</div>
+        </div>
+        <div class="sum rv" data-s="4">E(X) = 50 + 120 + 200 = <span class="circ">370 tokens</span></div>
+        <div class="partb">
+          <div class="rv" data-s="5"><span class="lbl">(b)</span>10,000 replies × 370 = 3,700,000 tokens = 3.7 million</div>
+          <div class="rv" data-s="6" style="text-align:right;margin-top:4px">3.7 million × $2 per million = <span class="circ">$7.40 a day</span></div>
+        </div>
+      </div>
+      <div class="cap" id="cap"></div>
+    </section>
+
+    <!-- 5 -->
+    <section class="scene">
+      <div class="kicker">The payoff</div>
+      <p class="bigline">The board said <span class="t">370 tokens</span> and <span class="m">$7.40 a day</span>. The chatbot says <span class="t" id="pAvg">—</span> and <span class="m" id="pBill">—</span>.</p>
+      <canvas id="chart2"></canvas>
+      <div class="contrib">
+        <div class="h"><span id="cHead">Where the 370 tokens come from</span><button class="toggle" id="trim">What if long replies were capped at 600?</button></div>
+        <div class="cbar" id="cbar">
+          <div style="background:var(--short);flex-grow:50">50</div>
+          <div style="background:var(--med);flex-grow:120">120</div>
+          <div style="background:var(--long);flex-grow:200" id="cLong">200</div>
+        </div>
+        <div class="ckeys"><span style="color:var(--short)">■ short: 50% of replies</span><span style="color:var(--med)">■ medium: 30%</span><span style="color:var(--long)">■ long: only 20% of replies, but <span id="longShare">54%</span> of the tokens</span></div>
+      </div>
+      <p class="note" style="margin-bottom:8px"><b>The trap:</b> (100 + 400 + 1,000) ÷ 3 = 500 treats the three sizes as equally common. Half the replies are short, so the average is pulled down to 370.</p>
+      <p class="note" id="trimNote">The rare long replies carry more than half the bill. That's why AI companies tell their models to be brief.</p>
+      <p class="note" id="pGuess" style="margin-top:8px"></p>
+    </section>
+  </main>
+
+  <footer>
+    <button class="nav" id="backBtn">← Back</button>
+    <div class="dots" id="dots"></div>
+    <button class="nav primary" id="nextBtn">Next →</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const SIZES = [
+    { key: 'short', name: 'short', tok: 100, p: 0.5, col: '#38bdf8' },
+    { key: 'med', name: 'medium', tok: 400, p: 0.3, col: '#8b5cf6' },
+    { key: 'long', name: 'long', tok: 1000, p: 0.2, col: '#f97316' }
+  ];
+  const EV = 370, PRICE = 2 / 1e6;   // dollars per token
+  const PROMPTS = ['What is photosynthesis?', 'Help me write a cover letter', 'Why is the sky blue?', 'Summarize this article for me',
+    'Plan a 3-day trip to Chicago', 'What does a neural network do?', 'Fix the bug in my code', 'Give me a pasta recipe',
+    'Explain compound interest', 'What should I name my dog?'];
+  const pick = () => { const r = Math.random(); return r < 0.5 ? 0 : r < 0.8 ? 1 : 2; };
+
+  // ---------- sound ----------
+  let actx = null, soundOn = true;
+  function tone(freq, dur, vol, when, type) {
+    if (!soundOn) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime + (when || 0);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const sendSound = () => tone(660, 0.12, 0.05);
+  const tick = () => tone(1800 + Math.random() * 300, 0.015, 0.012, 0, 'square');
+  const doneSound = () => { tone(880, 0.1, 0.04); tone(1175, 0.14, 0.04, 0.08); };
+  $('soundBtn').onclick = () => { soundOn = !soundOn; $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); };
+
+  // ---------- chat ----------
+  const msgs = $('msgs');
+  function trimChat() { while (msgs.children.length > 4) msgs.removeChild(msgs.firstChild); }
+  const fmtCost = c => '$' + c.toFixed(4);
+  function streamReply(si, done) {
+    const S = SIZES[si];
+    const u = document.createElement('div');
+    u.className = 'msg user'; u.textContent = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+    msgs.appendChild(u); trimChat(); sendSound();
+    $('status').textContent = '● typing…';
+    setTimeout(() => {
+      const b = document.createElement('div');
+      b.className = 'msg bot';
+      const lines = document.createElement('div'); lines.className = 'lines';
+      const foot = document.createElement('div'); foot.className = 'foot';
+      foot.innerHTML = '<span class="cnt">0 tokens</span><span></span>';
+      b.appendChild(lines); b.appendChild(foot);
+      msgs.appendChild(b); trimChat();
+      const totalLines = Math.round(S.tok / 40);          // ~40 tokens per line
+      lines.style.setProperty('--maxl', 11);
+      const dur = 700 + S.tok * 2.1;                      // longer replies take longer to write
+      const t0 = performance.now();
+      let shown = 0, lastTick = 0;
+      (function frame(now) {
+        const k = Math.min(1, (now - t0) / dur);
+        const tok = Math.round(S.tok * k);
+        const want = Math.max(1, Math.ceil(totalLines * k));
+        while (shown < want) {
+          const l = document.createElement('div');
+          l.className = 'ln';
+          l.style.width = (shown === totalLines - 1 ? 40 + Math.random() * 30 : 82 + Math.random() * 18) + '%';
+          lines.appendChild(l); shown++;
+          if (shown > 11) lines.classList.add('clip');
+        }
+        foot.querySelector('.cnt').textContent = tok.toLocaleString() + ' tokens';
+        $('mTok').textContent = tok.toLocaleString() + ' tokens';
+        $('mCost').textContent = fmtCost(tok * PRICE);
+        if (now - lastTick > 45 && k < 1) { lastTick = now; tick(); }
+        if (k < 1) { requestAnimationFrame(frame); return; }
+        foot.lastChild.outerHTML = `<span class="tag ${S.key}">${S.name}</span>`;
+        $('status').textContent = '● online';
+        doneSound();
+        done();
+      })(t0);
+    }, 450);
+  }
+
+  // ---------- stats ----------
+  const st = { n: 0, tok: 0, hist: [], counts: [0, 0, 0] };
+  function record(si) { st.n++; st.tok += SIZES[si].tok; st.counts[si]++; st.hist.push(st.tok / st.n); }
+  const outEls = SIZES.map(S => {
+    const d = document.createElement('div');
+    d.className = 'out';
+    d.innerHTML = `<div class="top"><span style="color:${S.col}">${S.name} · ${S.tok.toLocaleString()}</span><span>—</span></div><div class="track"><div class="fill" style="background:${S.col}"></div></div>`;
+    $('outs').appendChild(d); return d;
+  });
+  function updateStats() {
+    $('sN').textContent = st.n.toLocaleString();
+    $('sTok').textContent = st.tok.toLocaleString();
+    const a = st.n ? Math.round(st.tok / st.n) : null;
+    $('sAvg').textContent = a === null ? '—' : a.toLocaleString();
+    $('sBill').textContent = '$' + (st.tok * PRICE).toFixed(2);
+    $('pAvg').textContent = a === null ? '—' : a + ' tokens';
+    // the daily bill at the observed average
+    $('pBill').textContent = a === null ? '—' : '$' + (st.tok / st.n * 10000 * PRICE).toFixed(2) + ' a day';
+    outEls.forEach((d, i) => {
+      const f = st.n ? st.counts[i] / st.n : 0;
+      d.querySelector('.top span:last-child').textContent = st.n ? Math.round(f * 100) + '%' : '—';
+      d.querySelector('.fill').style.width = (f * 100) + '%';
+    });
+    drawAll();
+  }
+
+  // ---------- one reply ----------
+  let busy = false;
+  const strip = $('strip');
+  $('sendOne').onclick = () => {
+    if (busy) return;
+    busy = true; setControls();
+    const si = pick();
+    streamReply(si, () => {
+      record(si); updateStats();
+      const c = document.createElement('div');
+      c.className = 'chip ' + SIZES[si].key; c.textContent = SIZES[si].tok.toLocaleString();
+      strip.appendChild(c);
+      while (strip.children.length > 14) strip.removeChild(strip.firstChild);
+      if (strip.children.length >= 3) $('oneNote').classList.remove('hidden');
+      busy = false; setControls();
+    });
+  };
+
+  // ---------- bursts ----------
+  for (let i = 0; i < 18; i++) { const s = document.createElement('i'); s.style.animationDelay = (i * 0.07) + 's'; $('spark').appendChild(s); }
+  let afterBurst = null;
+  function burst(n, dur, done) {
+    if (busy) return;
+    busy = true; setControls();
+    $('ff').classList.add('on');
+    const t0 = performance.now();
+    let made = 0, last = 0;
+    function frame(now) {
+      const k = Math.max(0, Math.min(1, (now - t0) / dur));
+      const want = Math.floor(n * (k < 1 ? Math.pow(k, 1.3) : 1));
+      while (made < want) { last = pick(); record(last); made++; }
+      $('ffText').textContent = `Fast-forward · ${made.toLocaleString()} replies`;
+      $('mTok').textContent = SIZES[last].tok.toLocaleString() + ' tokens';
+      $('mCost').textContent = fmtCost(SIZES[last].tok * PRICE);
+      updateStats();
+      if (k < 1) { requestAnimationFrame(frame); return; }
+      $('ff').classList.remove('on');
+      busy = false; setControls();
+      const cb = done || afterBurst; afterBurst = null;
+      if (cb) cb();
+    }
+    requestAnimationFrame(frame);
+  }
+  const durFor = n => (n <= 100 ? 2000 : n <= 1000 ? 3000 : 4200);
+  document.querySelectorAll('.btns button[data-n]').forEach(b => {
+    b.onclick = () => { const n = +b.dataset.n; burst(n, durFor(n)); };
+  });
+  $('reset').onclick = () => {
+    if (busy) return;
+    st.n = 0; st.tok = 0; st.hist = []; st.counts = [0, 0, 0];
+    strip.innerHTML = ''; $('oneNote').classList.add('hidden');
+    msgs.innerHTML = '<div class="msg bot" style="width:auto">Hi! Ask me anything. 👋</div>'; $('mTok').textContent = '0 tokens'; $('mCost').textContent = '$0.0000';
+    updateStats();
+  };
+  function setControls() {
+    $('sendOne').disabled = busy;
+    document.querySelectorAll('.btns button').forEach(b => b.disabled = busy);
+  }
+
+  // ---------- chart ----------
+  let targetProg = 0;
+  const YMAX = 1000;
+  function drawChart(cv, showTarget) {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const L = 52, Rr = 14, T = 12, B = 24, pw = w - L - Rr, ph = h - T - B;
+    const y = v => T + ph * (1 - v / YMAX);
+    c.font = '700 12px JetBrains Mono, monospace'; c.textBaseline = 'middle';
+    for (let v = 0; v <= YMAX; v += 250) {
+      c.strokeStyle = 'rgba(25,28,43,.08)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(L, y(v)); c.lineTo(L + pw, y(v)); c.stroke();
+      c.fillStyle = '#5d6380'; c.textAlign = 'right'; c.fillText(v.toLocaleString(), L - 8, y(v));
+    }
+    const n = st.hist.length, xmax = Math.max(10, n);
+    c.fillStyle = '#5d6380';
+    c.textAlign = 'right'; c.fillText(xmax.toLocaleString() + ' replies', L + pw, h - 9);
+    c.textAlign = 'left'; c.fillText('0', L, h - 9);
+    if (showTarget && targetProg > 0) {
+      c.save(); c.strokeStyle = '#0f8a5f'; c.lineWidth = 2.5; c.setLineDash([8, 6]);
+      c.beginPath(); c.moveTo(L, y(EV)); c.lineTo(L + pw * targetProg, y(EV)); c.stroke(); c.restore();
+      if (targetProg >= 1) {
+        c.fillStyle = '#0f8a5f'; c.font = '800 14px Manrope, sans-serif'; c.textAlign = 'right';
+        c.fillText('E(X) = 370 tokens', L + pw - 4, y(EV) - 14);
+      }
+    }
+    if (!n) return;
+    const step = Math.max(1, Math.floor(n / (pw * 1.5)));
+    c.strokeStyle = '#5b4bff'; c.lineWidth = 2.5; c.lineJoin = 'round';
+    c.beginPath();
+    for (let i = 0; i < n; i += step) {
+      const x = L + pw * (i + 1) / xmax;
+      i === 0 ? c.moveTo(x, y(st.hist[i])) : c.lineTo(x, y(st.hist[i]));
+    }
+    const xl = L + pw * n / xmax, yl = y(st.hist[n - 1]);
+    c.lineTo(xl, yl); c.stroke();
+    c.fillStyle = '#5b4bff'; c.beginPath(); c.arc(xl, yl, 5, 0, Math.PI * 2); c.fill();
+  }
+  function drawAll() { drawChart($('chart1'), false); drawChart($('chart2'), true); }
+  window.addEventListener('resize', drawAll);
+
+  // ---------- chalkboard steps ----------
+  const MAXSTEP = 6;
+  const CAPS = [
+    "Same question, now on paper. Part (a) is the usual table. Part (b) is one multiplication. Click <b>Next</b> for each step.",
+    "<b>Step 1 · Outcomes, X.</b> Here X is the number of tokens in one reply: 100, 400, or 1,000. Expected value works for tokens just like dollars.",
+    "<b>Step 2 · Probabilities, p(X).</b> Turn the percents into decimals: 0.5, 0.3, 0.2. Check: they add to 1.",
+    "<b>Step 3 · Multiply across.</b> 50, 120, 200. Notice the long row is the biggest, even though long replies are the rarest.",
+    "<b>Step 4 · Add the last column.</b> The expected reply is <b>370 tokens</b>. No reply is ever 370 tokens long. It's the long-run average.",
+    "<b>Step 5 · (b) Scale up to a day.</b> 10,000 replies at 370 tokens each, on average, is 3,700,000 tokens. Write it as 3.7 million, since the price is per million.",
+    "<b>Step 6 · Multiply by the price.</b> 3.7 million tokens at $2 per million = <b>$7.40 a day</b>."
+  ];
+  let bStep = 0;
+  const rvs = [...document.querySelectorAll('.board .rv')];
+  function setBoard(s) {
+    bStep = s;
+    rvs.forEach(el => el.classList.toggle('on', +el.dataset.s <= s));
+    $('cap').innerHTML = CAPS[s];
+    updateNav();
+  }
+  document.querySelectorAll('.td').forEach(td => {
+    td.addEventListener('mouseenter', () => document.querySelectorAll('.td').forEach(x => x.classList.toggle('rowhl', x.dataset.row === td.dataset.row)));
+    td.addEventListener('mouseleave', () => document.querySelectorAll('.td').forEach(x => x.classList.remove('rowhl')));
+  });
+
+  // ---------- gut check ----------
+  let guess = null;
+  document.querySelectorAll('.choice').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.choice').forEach(x => x.classList.toggle('on', x === b));
+      guess = b.textContent;
+    };
+  });
+
+  // ---------- payoff ----------
+  let trimmed = false;
+  $('trim').onclick = () => {
+    trimmed = !trimmed;
+    $('trim').classList.toggle('on', trimmed);
+    const longPart = trimmed ? 120 : 200, total = 50 + 120 + longPart;
+    $('cLong').style.flexGrow = longPart; $('cLong').textContent = longPart;
+    $('longShare').textContent = Math.round(longPart / total * 100) + '%';
+    $('cHead').textContent = `Where the ${total} tokens come from`;
+    $('trimNote').innerHTML = trimmed
+      ? `Cap long replies at 600 and the long row drops to 600 · 0.2 = 120. The expected reply falls to <b>${total} tokens</b>, and the bill to <b>$${(total * 10000 * PRICE).toFixed(2)} a day</b>, about 22% less, from changing only 1 reply in 5.`
+      : "The rare long replies carry more than half the bill. That's why AI companies tell their models to be brief.";
+  };
+  function animateTarget() {
+    const t0 = performance.now();
+    (function f(now) {
+      targetProg = Math.max(0, Math.min(1, (now - t0) / 1100));
+      drawAll();
+      if (targetProg < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  function enterPayoff() {
+    targetProg = 0;
+    $('pGuess').textContent = guess ? `Your gut said ${guess} tokens.` : '';
+    if (busy) afterBurst = animateTarget;
+    else if (st.n < 5000) burst(10000, 4200, animateTarget);
+    else animateTarget();
+  }
+
+  // ---------- navigation ----------
+  const scenes = [...document.querySelectorAll('.scene')];
+  const BOARD = 4, PAYOFF = 5;
+  let cur = 0;
+  scenes.forEach((_, i) => {
+    const d = document.createElement('button');
+    d.className = 'dot'; d.setAttribute('aria-label', 'Scene ' + (i + 1));
+    d.onclick = () => show(i, false);
+    $('dots').appendChild(d);
+  });
+  function show(i, fromBack) {
+    cur = i;
+    scenes.forEach((s, j) => s.classList.toggle('active', j === i));
+    [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === i));
+    if (i === BOARD) setBoard(fromBack ? MAXSTEP : 0);
+    if (i === PAYOFF) enterPayoff();
+    updateNav();
+    requestAnimationFrame(drawAll);
+  }
+  function updateNav() {
+    $('backBtn').disabled = cur === 0;
+    $('nextBtn').disabled = cur === scenes.length - 1;
+    $('nextBtn').textContent = (cur === BOARD && bStep < MAXSTEP) ? 'Next step →' : 'Next →';
+  }
+  function next() {
+    if (cur === BOARD && bStep < MAXSTEP) { setBoard(bStep + 1); return; }
+    if (cur < scenes.length - 1) show(cur + 1, false);
+  }
+  function back() {
+    if (cur === BOARD && bStep > 0) { setBoard(bStep - 1); return; }
+    if (cur > 0) show(cur - 1, true);
+  }
+  $('nextBtn').onclick = next;
+  $('backBtn').onclick = back;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); back(); }
+  });
+
+  show(0, false);
+  updateStats();
+})();
+</script>
+</body>
+</html>

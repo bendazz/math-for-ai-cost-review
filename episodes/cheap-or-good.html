@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheap Model or Good Model? · What Will It Cost?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f7f9; --card:#fff; --ink:#1c2230; --soft:#606a80; --line:#e1e5ec;
+  --a:#0ea5a4; --a-soft:#d8f4f3; --b:#d9338b; --b-soft:#fbe0ee;
+  --pass:#1f9d55; --fail:#e5484d; --cent:#b7791f;
+  --board:#233a2f; --chalk:#f3f1e6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:'Sora',system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto 1fr auto;height:100vh}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 28px;border-bottom:1px solid var(--line);background:#fff}
+header a{color:var(--soft);text-decoration:none;font-weight:600}
+header a:hover{color:var(--ink)}
+.ep{font-weight:700;color:var(--soft);font-size:15px}
+.ep b{background:linear-gradient(90deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--soft);border-radius:999px;padding:6px 14px;font-size:14px}
+.ghost:hover{color:var(--ink);border-color:var(--soft)}
+
+/* ---------- stage: two lanes ---------- */
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:14px;padding:0 18px}
+.task{width:min(44vw,600px);font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--soft);background:#fff;border:1px dashed var(--line);border-radius:10px;padding:8px 12px}
+.task b{color:var(--ink)}
+.lane{width:min(44vw,600px);background:var(--card);border-radius:16px;box-shadow:0 1px 0 var(--line),0 10px 26px rgba(28,34,48,.07);padding:14px 16px;border-top:5px solid var(--c)}
+.lane.A{--c:var(--a);--cs:var(--a-soft)} .lane.B{--c:var(--b);--cs:var(--b-soft)}
+.lane .hd{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.lane .badge{width:40px;height:40px;border-radius:12px;background:var(--cs);color:var(--c);display:grid;place-items:center;font-weight:800;font-size:20px}
+.lane .nm{font-weight:800;font-size:18px}
+.lane .sub{font-size:13px;color:var(--soft)}
+.lane .sub b{color:var(--c)}
+.lane .tot{margin-left:auto;text-align:right}
+.lane .tot .big{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:clamp(20px,2vw,28px);color:var(--cent)}
+.lane .tot .sm{font-size:12px;color:var(--soft)}
+.tries{display:flex;flex-wrap:wrap;gap:6px;min-height:40px;align-items:center}
+.try{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:16px;color:#fff;animation:pop .25s ease}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.try.f{background:var(--fail)} .try.p{background:var(--pass);box-shadow:0 0 0 3px #c7f0d8}
+.try.run{background:var(--line);color:var(--soft);animation:pulse .5s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.5}to{opacity:1}}
+.lane.win{box-shadow:0 0 0 3px var(--c),0 10px 26px rgba(28,34,48,.1)}
+.more{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--soft)}
+
+/* ---------- panel / scenes ---------- */
+.panel{position:relative;padding:10px 44px 10px 12px;min-height:0;display:flex;align-items:center}
+.scene{display:none;width:100%}
+.scene.active{display:block;animation:fadeIn .45s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.kicker{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--soft);font-weight:800;margin-bottom:12px}
+h1.q{font-size:clamp(22px,2.4vw,36px);line-height:1.25;margin:0 0 16px;font-weight:700}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 16px}
+.vs>div{background:#fff;border-radius:14px;padding:12px 16px;border-left:5px solid var(--c)}
+.vs .A{--c:var(--a)} .vs .B{--c:var(--b)}
+.vs .t{font-weight:800;font-size:clamp(17px,1.6vw,22px);color:var(--c)}
+.vs .d{font-size:clamp(15px,1.4vw,19px);margin-top:4px;line-height:1.45}
+.q2{font-size:clamp(19px,1.9vw,28px);line-height:1.35;margin:0;font-weight:700}
+h2{font-size:clamp(22px,2.3vw,34px);line-height:1.2;margin:0 0 20px;font-weight:800}
+.ca{color:var(--a)} .cb{color:var(--b)} .cc{color:var(--cent)}
+.lead{font-size:clamp(17px,1.5vw,21px);line-height:1.5;color:var(--soft);margin:0 0 18px}
+.lead b{color:var(--ink)}
+
+.choices{display:flex;flex-direction:column;gap:12px;margin:8px 0 22px;max-width:560px}
+.choice{background:#fff;border:2px solid var(--line);color:var(--ink);border-radius:14px;padding:14px 20px;font-size:clamp(17px,1.6vw,22px);font-weight:700;text-align:left;transition:.15s}
+.choice small{display:block;font-weight:400;color:var(--soft);font-size:.75em;margin-top:2px}
+.choice:hover{border-color:var(--ink)}
+.choice.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.choice.on small{color:#c9cfdb}
+
+.go{background:var(--ink);color:#fff;border:none;border-radius:12px;padding:14px 30px;font-weight:700;font-size:clamp(17px,1.7vw,22px)}
+.go:active{transform:translateY(2px)}
+.go:disabled,.btns button:disabled{opacity:.4;cursor:default}
+.strip{display:flex;flex-direction:column;gap:6px;margin:20px 0 14px;min-height:40px}
+.row{display:flex;gap:10px;font-family:'IBM Plex Mono',monospace;font-size:15px;animation:fadeIn .3s}
+.row span{padding:4px 10px;border-radius:8px}
+.row .a{background:var(--a-soft);color:#08706f} .row .b{background:var(--b-soft);color:#a01e64}
+.note{font-size:clamp(16px,1.4vw,20px);color:var(--soft);line-height:1.5;margin:0;transition:opacity .4s}
+.note b{color:var(--ink)}
+.hidden{opacity:0}
+
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.btns button{background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:9px 16px;font-weight:700;font-size:16px}
+.btns button:not(.ghost):hover:not(:disabled){border-color:var(--ink)}
+.btns .ghost{font-size:14px;border-width:1px;padding:8px 15px;margin-left:auto;border-radius:999px}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.stats>div{background:#fff;border-radius:12px;padding:9px 12px;box-shadow:0 0 0 1px var(--line)}
+.slab{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin-bottom:2px;font-weight:800}
+.val{font-family:'IBM Plex Mono',monospace;font-size:clamp(16px,1.6vw,23px);font-weight:600}
+.va{color:var(--a)} .vb{color:var(--b)}
+canvas{width:100%;height:min(30vh,270px);display:block;background:#fff;border-radius:12px;box-shadow:0 0 0 1px var(--line);margin-bottom:10px}
+
+/* ---------- chalkboard (shared look) ---------- */
+.board{background:var(--board);border:10px solid #6b4a2b;border-radius:8px;padding:16px 26px 14px;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 10px 30px rgba(0,0,0,.2);
+  font-family:'Kalam',cursive;color:var(--chalk)}
+.bl{font-size:clamp(20px,1.9vw,28px);margin:4px 0}
+.bl .lbl{display:inline-block;min-width:4.6em;font-weight:700}
+.bl .aside{font-size:.68em;opacity:.75;margin-left:10px}
+.ruleline{display:inline-block;border:2px dashed rgba(243,241,230,.6);border-radius:8px;padding:2px 14px}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;line-height:1;font-size:.78em;margin:0 3px}
+.frac span:first-child{border-bottom:2px solid var(--chalk);padding:0 4px 2px}
+.frac span:last-child{padding-top:2px}
+.ka{color:#7fe3e1} .kb{color:#ff9fcf}
+.sep{border-top:2px dashed rgba(243,241,230,.3);margin:8px 0}
+.rv{opacity:0;transform:translateY(6px);transition:opacity .45s,transform .45s}
+.rv.on{opacity:1;transform:none}
+.circ{display:inline-block;border:3px solid #ffd877;border-radius:50%;padding:0 12px;transform:rotate(-4deg);color:#ffd877}
+.cap{margin-top:12px;font-size:clamp(16px,1.4vw,20px);line-height:1.45;color:var(--soft);min-height:4.4em}
+.cap b{color:var(--ink)}
+
+/* ---------- payoff ---------- */
+.bigline{font-size:clamp(19px,2vw,28px);font-weight:800;margin:0 0 10px;line-height:1.3}
+#chart2{height:min(24vh,210px)}
+.whatif{background:#fff;border-radius:14px;box-shadow:0 0 0 1px var(--line);padding:12px 16px;margin-bottom:10px}
+.whatif .h{font-weight:800;font-size:15px;margin-bottom:8px}
+.whatif .opts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.whatif .opts button{background:#fff;border:2px solid var(--b-soft);color:var(--b);border-radius:999px;padding:5px 14px;font-weight:700;font-family:'IBM Plex Mono',monospace}
+.whatif .opts button.on{background:var(--b);border-color:var(--b);color:#fff}
+.whatif .res{font-size:clamp(15px,1.35vw,19px);line-height:1.45}
+.whatif .res b.w{color:var(--pass)}
+
+/* ---------- footer ---------- */
+footer{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:22px;padding:10px 28px 16px}
+.nav{background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:10px 22px;font-weight:700;font-size:16px}
+.nav:disabled{opacity:.35;cursor:default}
+.nav.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.dots{display:flex;gap:9px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);border:none;padding:0}
+.dot.on{background:var(--ink);transform:scale(1.3)}
+
+@media (max-width:860px){
+  body{overflow:auto}
+  .app{display:block;height:auto}
+  header{padding:10px 16px}
+  .ep{display:none}
+  .task,.lane{width:94vw}
+  .stage{padding:14px 0}
+  .panel{padding:10px 18px 20px}
+  footer{position:sticky;bottom:0;background:rgba(246,247,249,.96);gap:12px;padding:10px}
+  .vs,.stats{grid-template-columns:1fr}
+  .board{padding:12px;border-width:7px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a href="../index.html">← All problems</a>
+    <div class="ep">Problem 3 · <b>Cheap Model or Good Model?</b></div>
+    <button id="soundBtn" class="ghost">Sound: on</button>
+  </header>
+
+  <div class="stage">
+    <div class="task">task: <b>write sort_by_date()</b> · retry until the tests pass</div>
+    <div class="lane A" id="laneA">
+      <div class="hd"><div class="badge">A</div><div><div class="nm">Mini model</div><div class="sub">passes <b>1 in 4</b> · <b>3¢</b> a try</div></div>
+        <div class="tot"><div class="big" id="totA">0¢</div><div class="sm" id="cntA">0 tries</div></div></div>
+      <div class="tries" id="triesA"></div>
+    </div>
+    <div class="lane B" id="laneB">
+      <div class="hd"><div class="badge">B</div><div><div class="nm">Pro model</div><div class="sub">passes <b>1 in 2</b> · <b>8¢</b> a try</div></div>
+        <div class="tot"><div class="big" id="totB">0¢</div><div class="sm" id="cntB">0 tries</div></div></div>
+      <div class="tries" id="triesB"></div>
+    </div>
+  </div>
+
+  <main class="panel">
+    <!-- 0 -->
+    <section class="scene">
+      <div class="kicker">The question</div>
+      <h1 class="q">A coding agent writes a function, runs the tests, and <b>keeps trying until the tests pass</b>. You can power it with either model:</h1>
+      <div class="vs">
+        <div class="A"><div class="t">A · Mini model</div><div class="d">passes the tests <b>1 time in 4</b><br>costs <b>3¢</b> a try</div></div>
+        <div class="B"><div class="t">B · Pro model</div><div class="d">passes the tests <b>1 time in 2</b><br>costs <b>8¢</b> a try</div></div>
+      </div>
+      <p class="q2">Which is cheaper on average, <span class="cc">per working answer</span>?</p>
+    </section>
+
+    <!-- 1 -->
+    <section class="scene">
+      <div class="kicker">Gut check</div>
+      <h2>No math yet. Which would you pick?</h2>
+      <div class="choices">
+        <button class="choice" data-g="A">Model A, the Mini <small>it's much cheaper per try</small></button>
+        <button class="choice" data-g="B">Model B, the Pro <small>it works twice as often</small></button>
+        <button class="choice" data-g="=">About the same <small>the two advantages cancel out</small></button>
+      </div>
+      <p class="lead">Lock in a pick. We'll check it at the end.</p>
+    </section>
+
+    <!-- 2 -->
+    <section class="scene">
+      <div class="kicker">One working answer</div>
+      <h2>Give the same task to both models. Each one keeps trying until its tests pass.</h2>
+      <button id="raceOne" class="go">Run both until they pass</button>
+      <div class="strip" id="strip"></div>
+      <p class="note hidden" id="oneNote">Sometimes the Mini gets lucky on the first try. Sometimes it burns through 6 or 7 tries. One race doesn't settle it.</p>
+    </section>
+
+    <!-- 3 -->
+    <section class="scene">
+      <div class="kicker">The long run</div>
+      <h2>Now ask each model for thousands of working functions. Watch the average cost.</h2>
+      <div class="btns">
+        <button data-n="100">×100 answers</button>
+        <button data-n="1000">×1,000</button>
+        <button data-n="5000">×5,000</button>
+        <button id="reset" class="ghost">Reset</button>
+      </div>
+      <div class="stats">
+        <div><span class="slab">Working answers (each)</span><span class="val" id="sN">0</span></div>
+        <div><span class="slab">A · avg tries · avg cost</span><span class="val va" id="sA">—</span></div>
+        <div><span class="slab">B · avg tries · avg cost</span><span class="val vb" id="sB">—</span></div>
+      </div>
+      <canvas id="chart1"></canvas>
+      <p class="note">Each line is the average cost per <b>working answer</b>, not per try. That's the number you actually pay.</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="scene">
+      <div class="kicker">On paper</div>
+      <div class="board">
+        <div class="bl rv" data-s="1"><span class="ruleline">expected tries until it works = <span class="frac"><span>1</span><span>p</span></span></span> <span class="aside">from Roll Until</span></div>
+        <div class="sep rv" data-s="2"></div>
+        <div class="bl rv" data-s="2"><span class="lbl ka">Mini:</span> p = <span class="frac"><span>1</span><span>4</span></span> → 1 ÷ <span class="frac"><span>1</span><span>4</span></span> = 4 tries</div>
+        <div class="bl rv" data-s="3"><span class="lbl"></span>4 tries × 3¢ = <span class="circ" style="border-color:#7fe3e1;color:#7fe3e1">12¢</span> per working answer</div>
+        <div class="sep rv" data-s="4"></div>
+        <div class="bl rv" data-s="4"><span class="lbl kb">Pro:</span> p = <span class="frac"><span>1</span><span>2</span></span> → 1 ÷ <span class="frac"><span>1</span><span>2</span></span> = 2 tries</div>
+        <div class="bl rv" data-s="5"><span class="lbl"></span>2 tries × 8¢ = <span class="circ" style="border-color:#ff9fcf;color:#ff9fcf">16¢</span> per working answer</div>
+        <div class="sep rv" data-s="6"></div>
+        <div class="bl rv" data-s="6">12¢ &lt; 16¢ &nbsp;→&nbsp; <span class="circ">the Mini is cheaper</span></div>
+      </div>
+      <div class="cap" id="cap"></div>
+    </section>
+
+    <!-- 5 -->
+    <section class="scene">
+      <div class="kicker">The payoff</div>
+      <p class="bigline">The board said <span class="ca">12¢</span> vs <span class="cb">16¢</span>. The agents say <span class="ca" id="pA">—</span> vs <span class="cb" id="pB">—</span>.</p>
+      <canvas id="chart2"></canvas>
+      <div class="whatif">
+        <div class="h">Watch out: it doesn't always go this way. What if the Pro model cost less per try?</div>
+        <div class="opts" id="opts"></div>
+        <div class="res" id="whatRes"></div>
+      </div>
+      <p class="note"><b>Pay for results, not tries.</b> The price list is per try, but what you need is a working answer. Cost per result = price ÷ p. Do the multiplication every time.</p>
+      <p class="note" id="pGuess" style="margin-top:8px"></p>
+    </section>
+  </main>
+
+  <footer>
+    <button class="nav" id="backBtn">← Back</button>
+    <div class="dots" id="dots"></div>
+    <button class="nav primary" id="nextBtn">Next →</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const M = { A: { p: 1 / 4, price: 3, ev: 12, col: '#0ea5a4' }, B: { p: 1 / 2, price: 8, ev: 16, col: '#d9338b' } };
+  const MAXTILES = 12;
+
+  // tries until a pass
+  const until = p => { let n = 1; while (Math.random() >= p) n++; return n; };
+
+  // ---------- sound ----------
+  let actx = null, soundOn = true;
+  function tone(freq, dur, vol, when, type) {
+    if (!soundOn) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime + (when || 0);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const failSound = hi => tone(hi ? 240 : 200, 0.12, 0.05, 0, 'square');
+  const passSound = hi => { tone(hi ? 784 : 659, 0.1, 0.05); tone(hi ? 1175 : 988, 0.16, 0.05, 0.08); };
+  $('soundBtn').onclick = () => { soundOn = !soundOn; $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); };
+
+  // ---------- lanes ----------
+  function clearLane(k) {
+    $('tries' + k).innerHTML = ''; $('tot' + k).textContent = '0¢'; $('cnt' + k).textContent = '0 tries';
+    $('lane' + k).classList.remove('win');
+  }
+  function addTile(k, pass, n) {
+    const box = $('tries' + k);
+    const run = box.querySelector('.run'); if (run) run.remove();
+    if (n <= MAXTILES) {
+      const t = document.createElement('div');
+      t.className = 'try ' + (pass ? 'p' : 'f'); t.textContent = pass ? '✓' : '✗';
+      box.appendChild(t);
+    } else {
+      let more = box.querySelector('.more');
+      if (!more) { more = document.createElement('span'); more.className = 'more'; box.appendChild(more); }
+      more.textContent = `+${n - MAXTILES} more`;
+      if (pass) { const t = document.createElement('div'); t.className = 'try p'; t.textContent = '✓'; box.appendChild(t); }
+    }
+    $('tot' + k).textContent = (n * M[k].price) + '¢';
+    $('cnt' + k).textContent = n + (n === 1 ? ' try' : ' tries');
+  }
+  function running(k) {
+    const box = $('tries' + k);
+    if (!box.querySelector('.run') && box.children.length < MAXTILES + 2) {
+      const t = document.createElement('div'); t.className = 'try run'; t.textContent = '…'; box.appendChild(t);
+    }
+  }
+  function playLane(k, tries, done) {
+    let n = 0;
+    (function nextTry() {
+      running(k);
+      setTimeout(() => {
+        n++;
+        const pass = n === tries;
+        addTile(k, pass, n);
+        pass ? passSound(k === 'B') : failSound(k === 'B');
+        if (pass) { $('lane' + k).classList.add('win'); done(); }
+        else nextTry();
+      }, 420);
+    })();
+  }
+
+  // ---------- stats ----------
+  const st = { n: 0, tA: 0, tB: 0, hA: [], hB: [] };
+  function record(a, b) {
+    st.n++; st.tA += a; st.tB += b;
+    st.hA.push(st.tA * M.A.price / st.n); st.hB.push(st.tB * M.B.price / st.n);
+  }
+  function updateStats() {
+    $('sN').textContent = st.n.toLocaleString();
+    if (st.n) {
+      const aT = st.tA / st.n, bT = st.tB / st.n;
+      $('sA').textContent = `${aT.toFixed(2)} · ${(aT * M.A.price).toFixed(1)}¢`;
+      $('sB').textContent = `${bT.toFixed(2)} · ${(bT * M.B.price).toFixed(1)}¢`;
+      $('pA').textContent = (aT * M.A.price).toFixed(1) + '¢';
+      $('pB').textContent = (bT * M.B.price).toFixed(1) + '¢';
+    } else { $('sA').textContent = '—'; $('sB').textContent = '—'; $('pA').textContent = '—'; $('pB').textContent = '—'; }
+    drawAll();
+  }
+
+  // ---------- one race ----------
+  let busy = false;
+  const strip = $('strip');
+  $('raceOne').onclick = () => {
+    if (busy) return;
+    busy = true; setControls();
+    clearLane('A'); clearLane('B');
+    const a = until(M.A.p), b = until(M.B.p);
+    let left = 2;
+    const done = () => {
+      if (--left) return;
+      record(a, b); updateStats();
+      const r = document.createElement('div'); r.className = 'row';
+      r.innerHTML = `<span class="a">Mini: ${a} ${a === 1 ? 'try' : 'tries'} · ${a * 3}¢</span><span class="b">Pro: ${b} ${b === 1 ? 'try' : 'tries'} · ${b * 8}¢</span>`;
+      strip.appendChild(r);
+      while (strip.children.length > 5) strip.removeChild(strip.firstChild);
+      if (strip.children.length >= 3) $('oneNote').classList.remove('hidden');
+      busy = false; setControls();
+    };
+    playLane('A', a, done);
+    playLane('B', b, done);
+  };
+
+  // ---------- bursts ----------
+  let afterBurst = null;
+  function burst(n, dur, done) {
+    if (busy) return;
+    busy = true; setControls();
+    const t0 = performance.now();
+    let made = 0, lastShow = 0;
+    function frame(now) {
+      const k = Math.max(0, Math.min(1, (now - t0) / dur));
+      const want = Math.floor(n * (k < 1 ? Math.pow(k, 1.3) : 1));
+      let a = 0, b = 0;
+      while (made < want) { a = until(M.A.p); b = until(M.B.p); record(a, b); made++; }
+      if (a && now - lastShow > 140) {
+        lastShow = now;
+        [['A', a], ['B', b]].forEach(([key, t]) => {
+          clearLane(key);
+          for (let i = 1; i <= t; i++) addTile(key, i === t, i);
+        });
+      }
+      updateStats();
+      if (k < 1) { requestAnimationFrame(frame); return; }
+      busy = false; setControls();
+      const cb = done || afterBurst; afterBurst = null;
+      if (cb) cb();
+    }
+    requestAnimationFrame(frame);
+  }
+  const durFor = n => (n <= 100 ? 2000 : n <= 1000 ? 3000 : 4200);
+  document.querySelectorAll('.btns button[data-n]').forEach(b => {
+    b.onclick = () => { const n = +b.dataset.n; burst(n, durFor(n)); };
+  });
+  $('reset').onclick = () => {
+    if (busy) return;
+    st.n = 0; st.tA = 0; st.tB = 0; st.hA = []; st.hB = [];
+    strip.innerHTML = ''; $('oneNote').classList.add('hidden');
+    clearLane('A'); clearLane('B');
+    updateStats();
+  };
+  function setControls() {
+    $('raceOne').disabled = busy;
+    document.querySelectorAll('.btns button').forEach(b => b.disabled = busy);
+  }
+
+  // ---------- chart: two lines ----------
+  let targetProg = 0;
+  const YMAX = 30;
+  function drawChart(cv, showTarget) {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const L = 44, Rr = 58, T = 12, B = 24, pw = w - L - Rr, ph = h - T - B;
+    const y = v => T + ph * (1 - v / YMAX);
+    c.font = '600 12px IBM Plex Mono, monospace'; c.textBaseline = 'middle';
+    for (let v = 0; v <= YMAX; v += 5) {
+      c.strokeStyle = 'rgba(28,34,48,.07)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(L, y(v)); c.lineTo(L + pw, y(v)); c.stroke();
+      c.fillStyle = '#606a80'; c.textAlign = 'right'; c.fillText(v + '¢', L - 8, y(v));
+    }
+    const n = st.hA.length, xmax = Math.max(10, n);
+    c.fillStyle = '#606a80';
+    c.textAlign = 'right'; c.fillText(xmax.toLocaleString() + ' working answers', L + pw, h - 9);
+    c.textAlign = 'left'; c.fillText('0', L, h - 9);
+    if (showTarget && targetProg > 0) {
+      c.save(); c.lineWidth = 2; c.setLineDash([7, 6]);
+      [[12, '#0ea5a4'], [16, '#d9338b']].forEach(([v, col]) => {
+        c.strokeStyle = col; c.globalAlpha = .7;
+        c.beginPath(); c.moveTo(L, y(v)); c.lineTo(L + pw * targetProg, y(v)); c.stroke();
+      });
+      c.restore();
+    }
+    if (n) {
+      c.save(); c.beginPath(); c.rect(L, T, pw + 4, ph); c.clip();
+      const step = Math.max(1, Math.floor(n / (pw * 1.5)));
+      [[st.hA, '#0ea5a4'], [st.hB, '#d9338b']].forEach(([hs, col]) => {
+        c.strokeStyle = col; c.lineWidth = 2.5; c.lineJoin = 'round';
+        c.beginPath();
+        for (let i = 0; i < n; i += step) {
+          const x = L + pw * (i + 1) / xmax, v = Math.min(YMAX + 2, hs[i]);
+          i === 0 ? c.moveTo(x, y(v)) : c.lineTo(x, y(v));
+        }
+        c.lineTo(L + pw * n / xmax, y(Math.min(YMAX, hs[n - 1]))); c.stroke();
+      });
+      c.restore();
+      [[st.hA, '#0ea5a4', 'Mini'], [st.hB, '#d9338b', 'Pro']].forEach(([hs, col, lab]) => {
+        const xl = L + pw * n / xmax, yl = y(Math.min(YMAX, hs[n - 1]));
+        c.fillStyle = col; c.beginPath(); c.arc(xl, yl, 5, 0, Math.PI * 2); c.fill();
+        c.font = '800 13px Sora, sans-serif'; c.textAlign = 'left'; c.fillText(lab, xl + 8, yl);
+      });
+    }
+    if (showTarget && targetProg >= 1) {
+      c.font = '700 13px Sora, sans-serif'; c.textAlign = 'left';
+      c.fillStyle = '#0ea5a4'; c.fillText('4 × 3¢ = 12¢', L + 8, y(12) + 14);
+      c.fillStyle = '#d9338b'; c.fillText('2 × 8¢ = 16¢', L + 8, y(16) - 14);
+    }
+  }
+  function drawAll() { drawChart($('chart1'), false); drawChart($('chart2'), true); }
+  window.addEventListener('resize', drawAll);
+
+  // ---------- chalkboard steps ----------
+  const MAXSTEP = 6;
+  const CAPS = [
+    "Same question, now on paper. 'Keep trying until it works' means the 1/p rule. Then multiply by the price of a try. Click <b>Next</b> for each step.",
+    "<b>Step 1 · The rule.</b> Keep trying until it works: expected tries = 1/p. It's the same rule as rolling until you get a 5 or 6.",
+    "<b>Step 2 · Mini: expected tries.</b> It passes 1 time in 4, so p = 1/4. Flip it over: 4 tries on average.",
+    "<b>Step 3 · Mini: expected cost.</b> 4 tries at 3¢ each = <b>12¢</b> per working answer.",
+    "<b>Step 4 · Pro: expected tries.</b> It passes 1 time in 2, so p = 1/2. Flip it over: 2 tries.",
+    "<b>Step 5 · Pro: expected cost.</b> 2 tries at 8¢ each = <b>16¢</b> per working answer.",
+    "<b>Step 6 · Compare.</b> The Mini needs twice as many tries, but each try costs less than half as much. Per working answer it's cheaper: <b>12¢ vs 16¢</b>."
+  ];
+  let bStep = 0;
+  const rvs = [...document.querySelectorAll('.board .rv')];
+  function setBoard(s) {
+    bStep = s;
+    rvs.forEach(el => el.classList.toggle('on', +el.dataset.s <= s));
+    $('cap').innerHTML = CAPS[s];
+    updateNav();
+  }
+
+  // ---------- gut check ----------
+  let guess = null;
+  const GUESS_TXT = { A: 'the Mini', B: 'the Pro', '=': 'about the same' };
+  document.querySelectorAll('.choice').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.choice').forEach(x => x.classList.toggle('on', x === b));
+      guess = b.dataset.g;
+    };
+  });
+
+  // ---------- payoff: what if the Pro were cheaper? ----------
+  const PRICES = [4, 5, 6, 7, 8];
+  PRICES.forEach(pr => {
+    const b = document.createElement('button');
+    b.textContent = pr + '¢ a try';
+    b.onclick = () => whatIf(pr);
+    $('opts').appendChild(b);
+  });
+  function whatIf(pr) {
+    [...$('opts').children].forEach((b, i) => b.classList.toggle('on', PRICES[i] === pr));
+    const pro = 2 * pr;
+    const verdict = pro < 12 ? '<b class="w">the Pro wins</b>' : pro > 12 ? '<b class="w">the Mini wins</b>' : '<b>it\'s a tie</b>';
+    $('whatRes').innerHTML = `Pro: 2 tries × ${pr}¢ = <b>${pro}¢</b> &nbsp;vs&nbsp; Mini: <b>12¢</b> &nbsp;→&nbsp; ${verdict}.` +
+      (pro === 12 ? ' At 6¢ a try, the two models cost exactly the same per working answer.' : '');
+  }
+  whatIf(8);
+
+  function animateTarget() {
+    const t0 = performance.now();
+    (function f(now) {
+      targetProg = Math.max(0, Math.min(1, (now - t0) / 1100));
+      drawAll();
+      if (targetProg < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  function enterPayoff() {
+    targetProg = 0;
+    $('pGuess').textContent = guess ? `Your gut said ${GUESS_TXT[guess]}.` : '';
+    if (busy) afterBurst = animateTarget;
+    else if (st.n < 2000) burst(5000, 4200, animateTarget);
+    else animateTarget();
+  }
+
+  // ---------- navigation ----------
+  const scenes = [...document.querySelectorAll('.scene')];
+  const BOARD = 4, PAYOFF = 5;
+  let cur = 0;
+  scenes.forEach((_, i) => {
+    const d = document.createElement('button');
+    d.className = 'dot'; d.setAttribute('aria-label', 'Scene ' + (i + 1));
+    d.onclick = () => show(i, false);
+    $('dots').appendChild(d);
+  });
+  function show(i, fromBack) {
+    cur = i;
+    scenes.forEach((s, j) => s.classList.toggle('active', j === i));
+    [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === i));
+    if (i === BOARD) setBoard(fromBack ? MAXSTEP : 0);
+    if (i === PAYOFF) enterPayoff();
+    updateNav();
+    requestAnimationFrame(drawAll);
+  }
+  function updateNav() {
+    $('backBtn').disabled = cur === 0;
+    $('nextBtn').disabled = cur === scenes.length - 1;
+    $('nextBtn').textContent = (cur === BOARD && bStep < MAXSTEP) ? 'Next step →' : 'Next →';
+  }
+  function next() {
+    if (cur === BOARD && bStep < MAXSTEP) { setBoard(bStep + 1); return; }
+    if (cur < scenes.length - 1) show(cur + 1, false);
+  }
+  function back() {
+    if (cur === BOARD && bStep > 0) { setBoard(bStep - 1); return; }
+    if (cur > 0) show(cur - 1, true);
+  }
+  $('nextBtn').onclick = next;
+  $('backBtn').onclick = back;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); back(); }
+  });
+
+  show(0, false);
+  updateStats();
+})();
+</script>
+</body>
+</html>

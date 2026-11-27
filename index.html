@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Will It Cost? · Expected Value for AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=Martian+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#d9dee6;color:#16181d;font-family:'Archivo',system-ui,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:56px 24px 80px}
+  .receipt{background:#fff;padding:36px 40px 54px;position:relative;box-shadow:0 18px 40px rgba(20,30,50,.12);
+    -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/22px 100%;
+            mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/22px 100%}
+  .k{font-family:'Martian Mono',monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#6b7280}
+  h1{font-stretch:112%;font-weight:800;font-size:clamp(40px,7vw,72px);line-height:.95;margin:12px 0 14px;letter-spacing:-.02em}
+  .sub{font-size:18px;line-height:1.55;color:#4b5160;max-width:600px;margin:0 0 26px}
+  .rule{border:0;border-top:2px dashed #c9ced8;margin:22px 0}
+  .item{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;text-decoration:none;color:inherit;padding:14px 10px;border-radius:8px;transition:background .15s}
+  .item:hover{background:#f3f4f8}
+  .item .n{font-family:'Martian Mono',monospace;font-weight:600;font-size:13px;color:#b8460f;white-space:nowrap}
+  .item h2{font-stretch:112%;font-weight:800;font-size:22px;margin:0 0 3px}
+  .item p{margin:0;color:#5b6170;font-size:15px;line-height:1.4}
+  .item .amt{font-family:'Martian Mono',monospace;font-weight:600;font-size:14px;color:#5b3cc4;text-align:right;white-space:nowrap}
+  .total{display:flex;justify-content:space-between;font-family:'Martian Mono',monospace;font-size:13px;color:#6b7280;padding:0 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="receipt">
+    <div class="k">CIS-170 · Final exam review · Expected value, part 2</div>
+    <h1>What Will It Cost?</h1>
+    <p class="sub">Every chatbot reply and every agent step costs something. You can't predict one request, but you can predict the average. Each problem plays one out, then thousands, then works it on paper step by step.</p>
+    <hr class="rule">
+
+    <a class="item" href="episodes/reply-length.html">
+      <span class="n">No. 1</span>
+      <div><h2>How Long Is a Reply?</h2><p>Short, medium, and long replies. Expected tokens, then the daily bill.</p></div>
+      <span class="amt">E(X) · tokens</span>
+    </a>
+    <a class="item" href="episodes/one-retry.html">
+      <span class="n">No. 2</span>
+      <div><h2>One Retry</h2><p>A tool call works 70% of the time, with one retry. Expected attempts, then expected cost.</p></div>
+      <span class="amt">add up P(attempt)</span>
+    </a>
+    <a class="item" href="episodes/cheap-or-good.html">
+      <span class="n">No. 3</span>
+      <div><h2>Cheap Model or Good Model?</h2><p>Keep trying until the tests pass. Which model is cheaper per working answer?</p></div>
+      <span class="amt">1/p × price</span>
+    </a>
+    <a class="item" href="episodes/three-tries.html">
+      <span class="n">No. 4</span>
+      <div><h2>Three Tries</h2><p>Each attempt passes 60%, up to 3 attempts, 5¢ each. Expected attempts and cost.</p></div>
+      <span class="amt">1 + q + q²</span>
+    </a>
+    <a class="item" href="episodes/two-step-chain.html">
+      <span class="n">No. 5</span>
+      <div><h2>A Two-Step Chain</h2><p>Search the docs (always), then write the answer (only if search worked). Expected cost per question.</p></div>
+      <span class="amt">cost × P(it runs)</span>
+    </a>
+    <a class="item" href="episodes/threshold.html">
+      <span class="n">No. 6</span>
+      <div><h2>Where Should the Threshold Go?</h2><p>An AI photo cleaner: deleting a good photo costs 3, keeping a blurry one costs 1. Find the threshold and draw the two lines.</p></div>
+      <span class="amt">where lines cross</span>
+    </a>
+    <a class="item" href="episodes/act-or-ask.html">
+      <span class="n">No. 7</span>
+      <div><h2>Act or Ask?</h2><p>A server-cleanup agent: a wrong shutdown costs $50, asking an engineer costs $5. How sure before it acts alone?</p></div>
+      <span class="amt">flat line vs falling</span>
+    </a>
+    <a class="item" href="episodes/four-squares.html">
+      <span class="n">No. 8</span>
+      <div><h2>The AI Detector's Bill</h2><p>An AI-writing detector: four squares, harm in each, probability in the corner. Expected harm per 1,000 essays.</p></div>
+      <span class="amt">2×2 grid</span>
+    </a>
+<!-- NEXT ITEM -->
+
+    <hr class="rule">
+    <div class="total"><span>Prices are made up but realistic.</span><span>Thank you for computing</span></div>
+  </div>
+</div>
+</body>
+</html>

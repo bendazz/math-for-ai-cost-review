@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Two-Step Chain · What Will It Cost?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Courier+Prime:wght@400;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#efe7d8; --paper:#fbf7ef; --ink:#2a2118; --soft:#6f6250; --line:#d8cbb4;
+  --s1:#2f7d6d; --s1-soft:#d5ece6; --s2:#c2410c; --s2-soft:#fbe1d3; --stop:#8a7f6e; --cent:#9a6b00;
+  --board:#233a2f; --chalk:#f3f1e6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:
+  repeating-linear-gradient(90deg,rgba(120,90,50,.035) 0 2px,transparent 2px 7px),var(--bg);
+  color:var(--ink);font-family:'Bricolage Grotesque',system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto 1fr auto;height:100vh}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 28px}
+header a{color:var(--soft);text-decoration:none;font-weight:700}
+header a:hover{color:var(--ink)}
+.ep{font-weight:700;color:var(--soft);font-size:16px}
+.ep b{color:var(--s2)}
+.ghost{background:transparent;border:1.5px solid var(--line);color:var(--soft);border-radius:999px;padding:6px 14px;font-size:14px}
+.ghost:hover{color:var(--ink);border-color:var(--soft)}
+
+/* ---------- pipeline ---------- */
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:14px;padding:0 16px}
+#pipe{width:min(45vw,620px);height:auto;display:block}
+#pipe text{font-family:'Bricolage Grotesque',sans-serif}
+.meter{width:min(45vw,620px);display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.meter>div{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:8px 12px}
+.meter .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);font-weight:700}
+.meter .v{font-family:'Courier Prime',monospace;font-weight:700;font-size:clamp(19px,1.9vw,27px)}
+.qcard{width:min(45vw,620px);background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;min-height:64px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.qcard .who{font-size:12px;color:var(--soft);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.qcard .ans{font-family:'Courier Prime',monospace;font-size:14px;color:var(--soft)}
+.qcard .ans.ok{color:var(--s1)} .qcard .ans.no{color:var(--stop)}
+
+/* ---------- panel / scenes ---------- */
+.panel{position:relative;padding:10px 44px 10px 12px;min-height:0;display:flex;align-items:center}
+.scene{display:none;width:100%}
+.scene.active{display:block;animation:fadeIn .45s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.kicker{font-family:'Courier Prime',monospace;font-weight:700;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--s2);margin-bottom:12px}
+h1.q{font-size:clamp(22px,2.4vw,36px);line-height:1.25;margin:0 0 14px;font-weight:700}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 16px}
+.steps>div{background:var(--paper);border-radius:12px;padding:12px 16px;border-top:5px solid var(--c)}
+.steps .a{--c:var(--s1)} .steps .b{--c:var(--s2)}
+.steps .t{font-weight:800;font-size:clamp(16px,1.5vw,21px);color:var(--c)}
+.steps .d{font-size:clamp(15px,1.35vw,18px);line-height:1.45;margin-top:3px}
+.q2{font-size:clamp(20px,2vw,30px);line-height:1.35;margin:0;font-weight:700}
+h2{font-size:clamp(22px,2.3vw,34px);line-height:1.2;margin:0 0 20px;font-weight:800}
+.c1{color:var(--s1)} .c2{color:var(--s2)} .cc{color:var(--cent)}
+.lead{font-size:clamp(17px,1.5vw,21px);line-height:1.5;color:var(--soft);margin:0 0 18px}
+.lead b{color:var(--ink)}
+
+.choices{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 22px}
+.choice{background:var(--paper);border:2px solid var(--line);color:var(--ink);border-radius:12px;padding:14px 26px;font-size:clamp(20px,2vw,30px);font-weight:800;font-family:'Courier Prime',monospace;transition:.15s}
+.choice:hover{border-color:var(--ink)}
+.choice.on{background:var(--ink);color:var(--paper);border-color:var(--ink);transform:translateY(-3px)}
+
+.go{background:var(--s2);color:#fff;border:none;border-radius:12px;padding:14px 30px;font-weight:800;font-size:clamp(18px,1.8vw,24px);box-shadow:0 5px 0 #8a2d07}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #8a2d07}
+.go:disabled,.btns button:disabled{opacity:.4;cursor:default}
+.strip{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 16px;min-height:40px;align-items:center}
+.chip{font-family:'Courier Prime',monospace;font-weight:700;font-size:16px;padding:6px 11px;border-radius:8px;border:2px solid;animation:fadeIn .3s}
+.chip.stop{color:var(--stop);border-color:var(--stop)} .chip.both{color:var(--s2);border-color:var(--s2)}
+.note{font-size:clamp(16px,1.4vw,20px);color:var(--soft);line-height:1.5;margin:0;transition:opacity .4s}
+.note b{color:var(--ink)}
+.hidden{opacity:0}
+
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.btns button{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:9px 16px;font-weight:700;font-size:17px}
+.btns button:not(.ghost):hover:not(:disabled){border-color:var(--ink)}
+.btns .ghost{font-size:14px;border-width:1.5px;padding:8px 15px;margin-left:auto;border-radius:999px}
+.stats{display:grid;grid-template-columns:1fr 1.2fr 1.2fr;gap:10px;margin-bottom:12px}
+.stats>div{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:9px 12px}
+.slab{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin-bottom:2px;font-weight:700}
+.val{font-family:'Courier Prime',monospace;font-size:clamp(18px,1.8vw,26px);font-weight:700}
+.stats .avg{background:var(--ink);border-color:var(--ink)} .stats .avg .slab{color:#cbbfa9} .stats .avg .val{color:#ffd88a}
+.longrow{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;margin-bottom:10px}
+canvas{width:100%;height:min(27vh,240px);display:block;background:var(--paper);border:1.5px solid var(--line);border-radius:12px}
+.outs{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.out .top{display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:3px;gap:6px}
+.out .top span:last-child{font-family:'Courier Prime',monospace;color:var(--soft)}
+.out .track{height:12px;background:#efe6d6;border-radius:6px;overflow:hidden}
+.out .fill{height:100%;width:0;transition:width .15s}
+
+/* ---------- chalkboard (shared look) ---------- */
+.board{background:var(--board);border:10px solid #6b4a2b;border-radius:8px;padding:16px 26px 14px;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 10px 30px rgba(0,0,0,.2);
+  font-family:'Kalam',cursive;color:var(--chalk)}
+.tbl{display:grid;grid-template-columns:1.6fr .6fr 1.1fr;row-gap:2px;align-items:center}
+.th{font-size:clamp(21px,2vw,30px);font-weight:700;border-bottom:3px solid rgba(243,241,230,.7);padding-bottom:1px;text-align:center}
+.td{font-size:clamp(20px,1.85vw,28px);text-align:center}
+.td small{font-size:.56em;opacity:.75;margin-left:6px}
+.rv{opacity:0;transform:translateY(6px);transition:opacity .45s,transform .45s}
+.rv.on{opacity:1;transform:none}
+.rv.d1.on{transition-delay:.5s}
+.sum{margin-top:8px;font-size:clamp(21px,2vw,30px);text-align:right;padding-right:6px}
+.short{margin-top:10px;border-top:2px dashed rgba(243,241,230,.35);padding-top:8px}
+.bl{font-size:clamp(19px,1.8vw,27px);margin:3px 0}
+.bl .lbl{display:inline-block;min-width:4.4em}
+.ruleline{display:inline-block;border:2px dashed rgba(243,241,230,.6);border-radius:8px;padding:1px 12px;font-size:.85em}
+.k1{color:#8fe0cf} .k2{color:#ffb38a}
+.circ{display:inline-block;border:3px solid #ffd877;border-radius:50%;padding:0 12px;transform:rotate(-4deg);color:#ffd877}
+.cap{margin-top:12px;font-size:clamp(16px,1.4vw,20px);line-height:1.45;color:var(--soft);min-height:4.4em}
+.cap b{color:var(--ink)}
+
+/* ---------- payoff ---------- */
+.bigline{font-size:clamp(20px,2.1vw,30px);font-weight:800;margin:0 0 10px;line-height:1.3}
+#chart2{height:min(22vh,190px);margin-bottom:12px}
+.receipt{background:#fff;font-family:'Courier Prime',monospace;font-size:clamp(14px,1.25vw,17px);padding:12px 18px 18px;margin-bottom:10px;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/14px 100%}
+.receipt .h{font-weight:700;letter-spacing:.1em;border-bottom:1px dashed #bbb;padding-bottom:4px;margin-bottom:4px}
+.receipt .ln{display:flex;gap:8px}
+.receipt .ln .d{flex:1;border-bottom:1px dotted #aaa;transform:translateY(-.3em)}
+.receipt .tot{border-top:1px solid var(--ink);margin-top:4px;padding-top:4px;font-weight:700}
+.receipt .s1{color:var(--s1)} .receipt .s2{color:var(--s2)}
+
+/* ---------- footer ---------- */
+footer{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:22px;padding:10px 28px 16px}
+.nav{background:var(--paper);border:1.5px solid var(--line);color:var(--ink);border-radius:999px;padding:10px 22px;font-weight:700;font-size:16px}
+.nav:disabled{opacity:.35;cursor:default}
+.nav.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.dots{display:flex;gap:9px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);border:none;padding:0}
+.dot.on{background:var(--s2);transform:scale(1.3)}
+
+@media (max-width:860px){
+  body{overflow:auto}
+  .app{display:block;height:auto}
+  header{padding:10px 16px}
+  .ep{display:none}
+  #pipe,.meter,.qcard{width:94vw}
+  .stage{padding:14px 0}
+  .panel{padding:10px 18px 20px}
+  footer{position:sticky;bottom:0;background:rgba(239,231,216,.96);gap:12px;padding:10px}
+  .steps,.stats{grid-template-columns:1fr}
+  .longrow{grid-template-columns:1fr}
+  .board{padding:12px;border-width:7px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a href="../index.html">← All problems</a>
+    <div class="ep">Problem 5 · <b>A Two-Step Chain</b></div>
+    <button id="soundBtn" class="ghost">Sound: on</button>
+  </header>
+
+  <div class="stage">
+    <div class="qcard" id="qcard"><div class="who">Incoming question</div><div id="qtext">Waiting for a question…</div><div class="ans" id="qans"></div></div>
+    <svg id="pipe" viewBox="0 0 620 250" aria-label="A two-step pipeline: search the docs, then write the answer">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#8a7f6e"/></marker>
+      </defs>
+      <!-- belts -->
+      <path d="M20 96 H150" stroke="#cdbb9b" stroke-width="14" stroke-linecap="round"/>
+      <path id="belt12" d="M290 96 H390" stroke="#cdbb9b" stroke-width="14" stroke-linecap="round"/>
+      <path d="M530 96 H600" stroke="#cdbb9b" stroke-width="14" stroke-linecap="round"/>
+      <path d="M220 150 V196" stroke="#cdbb9b" stroke-width="6" stroke-dasharray="4 6" marker-end="url(#ar)"/>
+      <!-- station 1 -->
+      <g id="st1">
+        <rect id="st1box" x="150" y="40" width="140" height="112" rx="16" fill="#d5ece6" stroke="#2f7d6d" stroke-width="3"/>
+        <circle cx="206" cy="80" r="17" fill="none" stroke="#2f7d6d" stroke-width="5"/>
+        <line x1="219" y1="93" x2="234" y2="108" stroke="#2f7d6d" stroke-width="6" stroke-linecap="round"/>
+        <text x="220" y="132" text-anchor="middle" font-size="16" font-weight="800" fill="#2f7d6d">1 · Search docs</text>
+        <text x="220" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="#2f7d6d">always runs · 2¢</text>
+      </g>
+      <!-- station 2 -->
+      <g id="st2">
+        <rect id="st2box" x="390" y="40" width="140" height="112" rx="16" fill="#fbe1d3" stroke="#c2410c" stroke-width="3"/>
+        <rect x="434" y="62" width="52" height="40" rx="6" fill="none" stroke="#c2410c" stroke-width="4"/>
+        <path d="M444 74 H476 M444 82 H470 M444 90 H474" stroke="#c2410c" stroke-width="3"/>
+        <text x="460" y="132" text-anchor="middle" font-size="16" font-weight="800" fill="#c2410c">2 · Write answer</text>
+        <text x="460" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="#c2410c">only if 1 found a doc · 20¢</text>
+      </g>
+      <!-- the "I don't know" tray -->
+      <rect x="160" y="200" width="120" height="40" rx="8" fill="#e7dcc8" stroke="#8a7f6e" stroke-width="2"/>
+      <text x="220" y="225" text-anchor="middle" font-size="14" font-weight="700" fill="#6f6250">"I don't know."</text>
+      <text x="300" y="186" font-size="13" fill="#6f6250">no doc found (30%)</text>
+      <text x="300" y="82" font-size="13" fill="#2f7d6d">found (70%)</text>
+      <!-- outbox -->
+      <text x="566" y="130" text-anchor="middle" font-size="13" font-weight="700" fill="#6f6250">answered</text>
+      <!-- the question card -->
+      <g id="card" opacity="0">
+        <rect x="-18" y="-13" width="36" height="26" rx="4" fill="#fff" stroke="#2a2118" stroke-width="2"/>
+        <text x="0" y="5" text-anchor="middle" font-size="15" font-weight="800" fill="#2a2118">?</text>
+      </g>
+      <text id="tick1" x="220" y="168" text-anchor="middle" font-family="Courier Prime" font-size="16" font-weight="700" fill="#9a6b00" opacity="0">−2¢</text>
+      <text id="tick2" x="460" y="168" text-anchor="middle" font-family="Courier Prime" font-size="16" font-weight="700" fill="#9a6b00" opacity="0">−20¢</text>
+    </svg>
+    <div class="meter">
+      <div><div class="k">Step 1</div><div class="v c1" id="m1">—</div></div>
+      <div><div class="k">Step 2</div><div class="v c2" id="m2">—</div></div>
+      <div><div class="k">This question cost</div><div class="v cc" id="mT">0¢</div></div>
+    </div>
+  </div>
+
+  <main class="panel">
+    <!-- 0 -->
+    <section class="scene">
+      <div class="kicker">The question</div>
+      <h1 class="q">A company's help-desk chatbot answers questions in two steps:</h1>
+      <div class="steps">
+        <div class="a"><div class="t">Step 1 · Search the docs</div><div class="d"><b>Always runs</b> and costs <b>2¢</b>. It finds a relevant document <b>70%</b> of the time.</div></div>
+        <div class="b"><div class="t">Step 2 · Write the answer</div><div class="d">A big model writes an answer from the document. It costs <b>20¢</b> and <b>only runs if step 1 found a document</b>. Otherwise the bot says "I don't know."</div></div>
+      </div>
+      <p class="q2">What's the <span class="cc">expected cost</span> of answering one question?</p>
+    </section>
+
+    <!-- 1 -->
+    <section class="scene">
+      <div class="kicker">Gut check</div>
+      <h2>No math yet. Across thousands of questions, about what does one question cost on average?</h2>
+      <div class="choices">
+        <button class="choice">12¢</button>
+        <button class="choice">16¢</button>
+        <button class="choice">20¢</button>
+        <button class="choice">22¢</button>
+      </div>
+      <p class="lead">Lock in a guess. We'll check it at the end.</p>
+    </section>
+
+    <!-- 2 -->
+    <section class="scene">
+      <div class="kicker">One question</div>
+      <h2>Send a question through the chain. Does it make it to step 2?</h2>
+      <button id="askOne" class="go">Ask a question</button>
+      <div class="strip" id="strip"></div>
+      <p class="note hidden" id="oneNote">Every question pays the <b>2¢</b> search. Only the ones where the search finds something pay the <b>20¢</b> answer too. A question costs <b>2¢</b> or <b>22¢</b>, nothing in between.</p>
+    </section>
+
+    <!-- 3 -->
+    <section class="scene">
+      <div class="kicker">The long run</div>
+      <h2>Now run a whole day of questions. Watch the average cost.</h2>
+      <div class="btns">
+        <button data-n="100">×100 questions</button>
+        <button data-n="1000">×1,000</button>
+        <button data-n="10000">×10,000</button>
+        <button id="reset" class="ghost">Reset</button>
+      </div>
+      <div class="stats">
+        <div><span class="slab">Questions</span><span class="val" id="sN">0</span></div>
+        <div><span class="slab">Step 2 ran on</span><span class="val" id="sS2">—</span></div>
+        <div class="avg"><span class="slab">Avg cost / question</span><span class="val" id="sAvg">—</span></div>
+      </div>
+      <div class="longrow">
+        <canvas id="chart1"></canvas>
+        <div class="outs" id="outs"></div>
+      </div>
+      <p class="note">Average = total spent ÷ questions.</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="scene">
+      <div class="kicker">On paper</div>
+      <div class="board">
+        <div class="tbl">
+          <div class="th rv" data-s="1">X cost</div>
+          <div class="th rv" data-s="2">p(X)</div>
+          <div class="th rv" data-s="3">X · p(X)</div>
+
+          <div class="td rv" data-s="1">2¢<small>search finds nothing</small></div>
+          <div class="td rv" data-s="2">0.3</div>
+          <div class="td rv" data-s="3">2 · 0.3 = 0.6</div>
+
+          <div class="td rv d1" data-s="1">22¢<small>both steps run</small></div>
+          <div class="td rv d1" data-s="2">0.7</div>
+          <div class="td rv d1" data-s="3">22 · 0.7 = 15.4</div>
+        </div>
+        <div class="sum rv" data-s="4">E(X) = 0.6 + 15.4 = <span class="circ">16¢</span></div>
+        <div class="short rv" data-s="5">
+          <div class="bl"><span class="ruleline">shortcut: each cost × the chance it happens</span></div>
+          <div class="bl"><span class="lbl k1">step 1:</span> 2¢ × 1 &nbsp;= 2¢ <span style="font-size:.65em;opacity:.75">(always runs)</span></div>
+          <div class="bl"><span class="lbl k2">step 2:</span> 20¢ × 0.7 = 14¢ <span style="font-size:.65em;opacity:.75">(runs 70% of the time)</span></div>
+          <div class="bl" style="text-align:right">2 + 14 = 16¢ ✓</div>
+        </div>
+      </div>
+      <div class="cap" id="cap"></div>
+    </section>
+
+    <!-- 5 -->
+    <section class="scene">
+      <div class="kicker">The payoff</div>
+      <p class="bigline">The board said <span class="cc">16¢</span>. The help desk says <span class="cc" id="pAvg">—</span>.</p>
+      <canvas id="chart2"></canvas>
+      <div class="receipt">
+        <div class="h">EVERY 100 QUESTIONS</div>
+        <div class="ln"><span class="s1">100 searches × 2¢</span><span class="d"></span><span>$2.00</span></div>
+        <div class="ln"><span class="s2">70 answers × 20¢</span><span class="d"></span><span>$14.00</span></div>
+        <div class="ln tot"><span>total ÷ 100 questions</span><span class="d"></span><span>16¢ each</span></div>
+      </div>
+      <p class="note"><b>The trap:</b> 22¢ charges every question for both steps. But step 2 is skipped 30% of the time, and you only pay for steps that actually run. 12¢ is the plain average of 2¢ and 22¢, but those two aren't equally likely.</p>
+      <p class="note" id="pGuess" style="margin-top:8px"></p>
+    </section>
+  </main>
+
+  <footer>
+    <button class="nav" id="backBtn">← Back</button>
+    <div class="dots" id="dots"></div>
+    <button class="nav primary" id="nextBtn">Next →</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const P = 0.7, C1 = 2, C2 = 20, EV = 16;
+  const QS = [
+    ['How many vacation days do I get?', 'Full-time staff get 15 days a year.'],
+    ['Can I expense a client lunch?', 'Yes, up to $40 a person, with a receipt.'],
+    ['How do I reset my VPN password?', 'Use the self-service portal under Security.'],
+    ['What is the dress code on Fridays?', 'Business casual. Jeans are fine.'],
+    ['Do we have a parking garage?', 'Yes, level B2, with your badge.'],
+    ['What time does the cafeteria close?', 'The cafeteria closes at 2:30 pm.'],
+    ['Is there a pet policy?', null], ['Who won the game last night?', null], ['Can I bring my bike inside?', null]
+  ];
+
+  // ---------- sound ----------
+  let actx = null, soundOn = true;
+  function tone(freq, dur, vol, when, type) {
+    if (!soundOn) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime + (when || 0);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const ching = () => { tone(1568, 0.06, 0.04, 0, 'square'); tone(2093, 0.12, 0.035, 0.05, 'square'); };
+  const thunk = () => tone(140, 0.16, 0.08);
+  const done = () => { tone(784, 0.1, 0.05); tone(1047, 0.18, 0.05, 0.09); };
+  $('soundBtn').onclick = () => { soundOn = !soundOn; $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); };
+
+  // ---------- card movement ----------
+  const card = $('card');
+  const place = (x, y) => card.setAttribute('transform', `translate(${x},${y})`);
+  function move(pts, ms, cb) {
+    const t0 = performance.now();
+    (function f(now) {
+      const k = Math.min(1, (now - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const seg = (pts.length - 1) * e, i = Math.min(pts.length - 2, Math.floor(seg)), t = seg - i;
+      place(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t);
+      if (k < 1) requestAnimationFrame(f); else cb && cb();
+    })(t0);
+  }
+  function tickUp(id) {
+    $(id).animate([{ opacity: 0, transform: 'translateY(0)' }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .7 }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 1100 });
+  }
+  function pulse(id) {
+    $(id).animate([{ strokeWidth: 3 }, { strokeWidth: 7 }, { strokeWidth: 3 }], { duration: 600 });
+  }
+
+  // ---------- stats ----------
+  const st = { n: 0, spent: 0, s2: 0, hist: [] };
+  function record(found) { st.n++; st.spent += C1 + (found ? C2 : 0); st.s2 += found ? 1 : 0; st.hist.push(st.spent / st.n); }
+  const OUTS = [['stopped after step 1 · 2¢', '#8a7f6e'], ['both steps ran · 22¢', '#c2410c']];
+  const outEls = OUTS.map(([lab, col]) => {
+    const d = document.createElement('div'); d.className = 'out';
+    d.innerHTML = `<div class="top"><span style="color:${col}">${lab}</span><span>—</span></div><div class="track"><div class="fill" style="background:${col}"></div></div>`;
+    $('outs').appendChild(d); return d;
+  });
+  function updateStats() {
+    $('sN').textContent = st.n.toLocaleString();
+    $('sS2').textContent = st.n ? Math.round(st.s2 / st.n * 100) + '% of them' : '—';
+    const a = st.n ? st.spent / st.n : null;
+    $('sAvg').textContent = a === null ? '—' : a.toFixed(1) + '¢';
+    $('pAvg').textContent = a === null ? '—' : a.toFixed(1) + '¢';
+    [st.n - st.s2, st.s2].forEach((c, i) => {
+      const f = st.n ? c / st.n : 0;
+      outEls[i].querySelector('.top span:last-child').textContent = st.n ? Math.round(f * 100) + '%' : '—';
+      outEls[i].querySelector('.fill').style.width = (f * 100) + '%';
+    });
+    drawAll();
+  }
+
+  // ---------- one question ----------
+  let busy = false;
+  const strip = $('strip');
+  $('askOne').onclick = () => {
+    if (busy) return;
+    busy = true; setControls();
+    const found = Math.random() < P;
+    const pool = QS.filter(q => (q[1] !== null) === found);
+    const q = pool[Math.floor(Math.random() * pool.length)];
+    $('qtext').textContent = '“' + q[0] + '”';
+    $('qans').className = 'ans'; $('qans').textContent = '';
+    $('m1').textContent = '…'; $('m2').textContent = '—'; $('mT').textContent = '0¢';
+    card.setAttribute('opacity', 1);
+    move([[20, 96], [220, 96]], 900, () => {
+      ching(); tickUp('tick1'); pulse('st1box');
+      $('m1').textContent = found ? 'found ✓ 2¢' : 'nothing ✗ 2¢'; $('mT').textContent = '2¢';
+      setTimeout(() => {
+        if (!found) {
+          move([[220, 96], [220, 218]], 650, () => {
+            thunk();
+            $('m2').textContent = 'skipped 0¢';
+            $('qans').className = 'ans no'; $('qans').textContent = 'Bot: "I don\'t know. Try asking HR."';
+            finish(false);
+          });
+        } else {
+          move([[220, 96], [460, 96]], 900, () => {
+            ching(); tickUp('tick2'); pulse('st2box');
+            $('m2').textContent = 'ran 20¢'; $('mT').textContent = '22¢';
+            setTimeout(() => move([[460, 96], [566, 96]], 600, () => {
+              done();
+              $('qans').className = 'ans ok'; $('qans').textContent = 'Bot: "' + q[1] + '"';
+              finish(true);
+            }), 450);
+          });
+        }
+      }, 500);
+    });
+    function finish(f) {
+      setTimeout(() => card.setAttribute('opacity', 0), 600);
+      record(f); updateStats();
+      const c = document.createElement('div');
+      c.className = 'chip ' + (f ? 'both' : 'stop'); c.textContent = f ? '22¢' : '2¢';
+      strip.appendChild(c);
+      while (strip.children.length > 14) strip.removeChild(strip.firstChild);
+      if (strip.children.length >= 3) $('oneNote').classList.remove('hidden');
+      busy = false; setControls();
+    }
+  };
+
+  // ---------- bursts ----------
+  let afterBurst = null;
+  function burst(n, dur, cb0) {
+    if (busy) return;
+    busy = true; setControls();
+    const t0 = performance.now();
+    let made = 0, lastShow = 0;
+    card.setAttribute('opacity', 1);
+    function frame(now) {
+      const k = Math.max(0, Math.min(1, (now - t0) / dur));
+      const want = Math.floor(n * (k < 1 ? Math.pow(k, 1.3) : 1));
+      let last = null;
+      while (made < want) { last = Math.random() < P; record(last); made++; }
+      if (last !== null && now - lastShow > 100) {
+        lastShow = now;
+        place(last ? 300 + Math.random() * 280 : 220, last ? 96 : 120 + Math.random() * 90);
+        $('m1').textContent = last ? 'found ✓ 2¢' : 'nothing ✗ 2¢';
+        $('m2').textContent = last ? 'ran 20¢' : 'skipped 0¢';
+        $('mT').textContent = last ? '22¢' : '2¢';
+      }
+      updateStats();
+      if (k < 1) { requestAnimationFrame(frame); return; }
+      card.setAttribute('opacity', 0);
+      busy = false; setControls();
+      const cb = cb0 || afterBurst; afterBurst = null;
+      if (cb) cb();
+    }
+    requestAnimationFrame(frame);
+  }
+  const durFor = n => (n <= 100 ? 2000 : n <= 1000 ? 3000 : 4200);
+  document.querySelectorAll('.btns button[data-n]').forEach(b => {
+    b.onclick = () => { const n = +b.dataset.n; burst(n, durFor(n)); };
+  });
+  $('reset').onclick = () => {
+    if (busy) return;
+    st.n = 0; st.spent = 0; st.s2 = 0; st.hist = [];
+    strip.innerHTML = ''; $('oneNote').classList.add('hidden');
+    updateStats();
+  };
+  function setControls() {
+    $('askOne').disabled = busy;
+    document.querySelectorAll('.btns button').forEach(b => b.disabled = busy);
+  }
+
+  // ---------- chart ----------
+  let targetProg = 0;
+  const YMAX = 25;
+  function drawChart(cv, showTarget) {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const L = 42, Rr = 14, T = 10, B = 22, pw = w - L - Rr, ph = h - T - B;
+    const y = v => T + ph * (1 - v / YMAX);
+    c.font = '700 12px Courier Prime, monospace'; c.textBaseline = 'middle';
+    for (let v = 0; v <= YMAX; v += 5) {
+      c.strokeStyle = 'rgba(42,33,24,.08)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(L, y(v)); c.lineTo(L + pw, y(v)); c.stroke();
+      c.fillStyle = '#6f6250'; c.textAlign = 'right'; c.fillText(v + '¢', L - 8, y(v));
+    }
+    c.save(); c.setLineDash([3, 5]); c.strokeStyle = 'rgba(194,65,12,.35)';
+    c.beginPath(); c.moveTo(L, y(22)); c.lineTo(L + pw, y(22)); c.stroke(); c.restore();
+    c.fillStyle = 'rgba(194,65,12,.6)'; c.textAlign = 'left'; c.font = '700 11px Bricolage Grotesque, sans-serif';
+    c.fillText('22¢ if both steps always ran', L + 6, y(22) - 9);
+    const n = st.hist.length, xmax = Math.max(10, n);
+    c.font = '700 12px Courier Prime, monospace'; c.fillStyle = '#6f6250';
+    c.textAlign = 'right'; c.fillText(xmax.toLocaleString() + ' questions', L + pw, h - 8);
+    c.textAlign = 'left'; c.fillText('0', L, h - 8);
+    if (showTarget && targetProg > 0) {
+      c.save(); c.strokeStyle = '#2f7d6d'; c.lineWidth = 2.5; c.setLineDash([8, 6]);
+      c.beginPath(); c.moveTo(L, y(EV)); c.lineTo(L + pw * targetProg, y(EV)); c.stroke(); c.restore();
+      if (targetProg >= 1) {
+        c.fillStyle = '#2f7d6d'; c.font = '800 14px Bricolage Grotesque, sans-serif'; c.textAlign = 'right';
+        c.fillText('E(X) = 2 + 0.7 × 20 = 16¢', L + pw - 4, y(EV) + 15);
+      }
+    }
+    if (!n) return;
+    c.save(); c.beginPath(); c.rect(L, T, pw + Rr, ph); c.clip();
+    const stp = Math.max(1, Math.floor(n / (pw * 1.5)));
+    c.strokeStyle = '#2a2118'; c.lineWidth = 2.5; c.lineJoin = 'round';
+    c.beginPath();
+    for (let i = 0; i < n; i += stp) {
+      const x = L + pw * (i + 1) / xmax;
+      i === 0 ? c.moveTo(x, y(st.hist[i])) : c.lineTo(x, y(st.hist[i]));
+    }
+    const xl = L + pw * n / xmax, yl = y(st.hist[n - 1]);
+    c.lineTo(xl, yl); c.stroke();
+    c.fillStyle = '#c2410c'; c.beginPath(); c.arc(xl, yl, 5, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+  function drawAll() { drawChart($('chart1'), false); drawChart($('chart2'), true); }
+  window.addEventListener('resize', drawAll);
+
+  // ---------- chalkboard steps ----------
+  const MAXSTEP = 5;
+  const CAPS = [
+    "Same question, now on paper. First the usual table, then the deck's shortcut. Click <b>Next</b> for each step.",
+    "<b>Step 1 · Outcomes, X.</b> X is the cost of one question. If the search finds nothing, only step 1 runs: 2¢. If it finds a document, both run: 2 + 20 = 22¢.",
+    "<b>Step 2 · Probabilities, p(X).</b> Step 2 runs only when the search works: 0.7. Otherwise, 0.3.",
+    "<b>Step 3 · Multiply across.</b> 2 · 0.3 = 0.6 and 22 · 0.7 = 15.4.",
+    "<b>Step 4 · Add the last column.</b> The expected cost is <b>16¢</b> per question.",
+    "<b>Step 5 · The shortcut.</b> Multiply each step's cost by the chance it runs. Step 1 always runs: 2¢ × 1. Step 2 runs 70% of the time: 20¢ × 0.7 = 14¢. Add them: 16¢, the same answer, and the same idea as the retry problems."
+  ];
+  let bStep = 0;
+  const rvs = [...document.querySelectorAll('.board .rv')];
+  function setBoard(s) {
+    bStep = s;
+    rvs.forEach(el => el.classList.toggle('on', +el.dataset.s <= s));
+    $('cap').innerHTML = CAPS[s];
+    updateNav();
+  }
+
+  // ---------- gut check ----------
+  let guess = null;
+  document.querySelectorAll('.choice').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.choice').forEach(x => x.classList.toggle('on', x === b));
+      guess = b.textContent;
+    };
+  });
+
+  // ---------- payoff ----------
+  function animateTarget() {
+    const t0 = performance.now();
+    (function f(now) {
+      targetProg = Math.max(0, Math.min(1, (now - t0) / 1100));
+      drawAll();
+      if (targetProg < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  function enterPayoff() {
+    targetProg = 0;
+    $('pGuess').textContent = guess ? `Your gut said ${guess}.` : '';
+    if (busy) afterBurst = animateTarget;
+    else if (st.n < 5000) burst(10000, 4200, animateTarget);
+    else animateTarget();
+  }
+
+  // ---------- navigation ----------
+  const scenes = [...document.querySelectorAll('.scene')];
+  const BOARD = 4, PAYOFF = 5;
+  let cur = 0;
+  scenes.forEach((_, i) => {
+    const d = document.createElement('button');
+    d.className = 'dot'; d.setAttribute('aria-label', 'Scene ' + (i + 1));
+    d.onclick = () => show(i, false);
+    $('dots').appendChild(d);
+  });
+  function show(i, fromBack) {
+    cur = i;
+    scenes.forEach((s, j) => s.classList.toggle('active', j === i));
+    [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === i));
+    if (i === BOARD) setBoard(fromBack ? MAXSTEP : 0);
+    if (i === PAYOFF) enterPayoff();
+    updateNav();
+    requestAnimationFrame(drawAll);
+  }
+  function updateNav() {
+    $('backBtn').disabled = cur === 0;
+    $('nextBtn').disabled = cur === scenes.length - 1;
+    $('nextBtn').textContent = (cur === BOARD && bStep < MAXSTEP) ? 'Next step →' : 'Next →';
+  }
+  function next() {
+    if (cur === BOARD && bStep < MAXSTEP) { setBoard(bStep + 1); return; }
+    if (cur < scenes.length - 1) show(cur + 1, false);
+  }
+  function back() {
+    if (cur === BOARD && bStep > 0) { setBoard(bStep - 1); return; }
+    if (cur > 0) show(cur - 1, true);
+  }
+  $('nextBtn').onclick = next;
+  $('backBtn').onclick = back;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); back(); }
+  });
+
+  place(20, 96);
+  show(0, false);
+  updateStats();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Tries · What Will It Cost?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rubik:wght@400;600;700;800&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#1a0f2e; --cab:#2a1747; --screen:#07131c; --ink:#f4f0ff; --muted:#a99cc9;
+  --cyan:#3ff0ff; --pink:#ff4fa3; --lime:#b6ff3b; --amber:#ffc23b; --red:#ff4d4d;
+  --board:#233a2f; --chalk:#f3f1e6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(ellipse at 28% 40%,#3b1f66 0%,var(--bg) 65%);color:var(--ink);font-family:'Rubik',system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+.px{font-family:'Press Start 2P',monospace}
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto 1fr auto;height:100vh}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 28px}
+header a{color:var(--muted);text-decoration:none;font-weight:600}
+header a:hover{color:var(--ink)}
+.ep{font-family:'Press Start 2P',monospace;color:var(--muted);font-size:11px}
+.ep b{color:var(--pink);font-weight:400}
+.ghost{background:transparent;border:1px solid rgba(255,255,255,.2);color:var(--muted);border-radius:999px;padding:6px 14px;font-size:14px}
+.ghost:hover{color:var(--ink);border-color:rgba(255,255,255,.5)}
+
+/* ---------- arcade cabinet ---------- */
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:0 18px}
+.cab{width:min(42vw,560px);background:linear-gradient(#3a2066,var(--cab));border-radius:22px 22px 14px 14px;padding:16px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.08)}
+.marquee{font-family:'Press Start 2P',monospace;text-align:center;font-size:clamp(11px,1vw,14px);color:var(--amber);text-shadow:0 0 10px rgba(255,194,59,.7);margin:2px 0 12px;letter-spacing:.05em}
+.screen{background:var(--screen);border-radius:12px;padding:14px 16px;border:3px solid #120a22;box-shadow:inset 0 0 30px rgba(63,240,255,.12);position:relative;overflow:hidden}
+.screen::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.22) 3px 4px);pointer-events:none}
+.hud{display:flex;justify-content:space-between;font-family:'Press Start 2P',monospace;font-size:clamp(9px,.8vw,11px);color:var(--cyan);margin-bottom:12px}
+.hud b{color:var(--amber);font-weight:400}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.slot{border:2px dashed #23445a;border-radius:10px;padding:10px 8px;min-height:clamp(120px,17vh,150px);display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;transition:border-color .2s,background .2s}
+.slot .lab{font-family:'Press Start 2P',monospace;font-size:9px;color:#5c7f95}
+.slot .json{font-family:'Press Start 2P',monospace;font-size:8px;line-height:1.7;color:#7fb8cc;text-align:left;width:100%;opacity:.25;white-space:pre}
+.slot .bar{width:100%;height:8px;background:#0e2532;border-radius:4px;overflow:hidden}
+.slot .bar i{display:block;height:100%;width:0;background:var(--cyan)}
+.slot .res{font-family:'Press Start 2P',monospace;font-size:clamp(10px,.95vw,13px);min-height:1.2em}
+.slot.live{border-color:var(--cyan);border-style:solid;background:rgba(63,240,255,.05)}
+.slot.live .json{opacity:1}
+.slot.pass{border-color:var(--lime);border-style:solid;background:rgba(182,255,59,.08)}
+.slot.pass .res{color:var(--lime);text-shadow:0 0 8px rgba(182,255,59,.7)}
+.slot.fail{border-color:var(--red);border-style:solid;background:rgba(255,77,77,.08)}
+.slot.fail .res{color:var(--red);text-shadow:0 0 8px rgba(255,77,77,.6)}
+.slot.unused{opacity:.35}
+.slot.unused .res{color:#5c7f95}
+.banner{font-family:'Press Start 2P',monospace;text-align:center;font-size:clamp(11px,1.05vw,15px);margin-top:12px;min-height:1.4em}
+.banner.ok{color:var(--lime)} .banner.bad{color:var(--red)}
+.coins{display:flex;justify-content:center;gap:14px;margin-top:14px}
+.coin{width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff2b3,var(--amber) 55%,#a86f00);display:grid;place-items:center;font-family:'Press Start 2P',monospace;font-size:9px;color:#5a3a00;box-shadow:0 3px 0 #6b4700;transition:transform .3s,opacity .3s}
+.coin.spent{transform:translateY(-14px) scale(.7);opacity:.18}
+.cablabel{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+
+/* ---------- panel / scenes ---------- */
+.panel{position:relative;padding:10px 44px 10px 12px;min-height:0;display:flex;align-items:center}
+.scene{display:none;width:100%}
+.scene.active{display:block;animation:fadeIn .45s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.kicker{font-family:'Press Start 2P',monospace;font-size:11px;color:var(--pink);margin-bottom:14px}
+h1.q{font-size:clamp(23px,2.5vw,38px);line-height:1.25;margin:0 0 18px;font-weight:700}
+.q2{font-size:clamp(20px,2vw,30px);line-height:1.35;margin:0;font-weight:600;color:var(--muted)}
+.q2 b{color:var(--ink)}
+h2{font-size:clamp(22px,2.3vw,34px);line-height:1.2;margin:0 0 20px;font-weight:800}
+.cy{color:var(--cyan)} .pk{color:var(--pink)} .am{color:var(--amber)} .li{color:var(--lime)}
+.lead{font-size:clamp(17px,1.5vw,21px);line-height:1.5;color:var(--muted);margin:0 0 18px}
+.lead b{color:var(--ink)}
+
+.choices{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 22px}
+.choice{background:transparent;border:2px solid rgba(255,255,255,.22);color:var(--ink);border-radius:12px;padding:14px 22px;font-size:clamp(19px,1.9vw,28px);font-weight:800;transition:.15s}
+.choice:hover{border-color:var(--amber)}
+.choice.on{background:var(--amber);color:#2a1a00;border-color:var(--amber);transform:translateY(-3px)}
+
+.go{background:var(--pink);color:#fff;border:none;border-radius:12px;padding:16px 28px;font-family:'Press Start 2P',monospace;font-size:clamp(11px,1.1vw,15px);box-shadow:0 5px 0 #a3226a,0 0 24px rgba(255,79,163,.4)}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #a3226a}
+.go:disabled,.btns button:disabled{opacity:.4;cursor:default}
+.strip{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 16px;min-height:40px;align-items:center}
+.chip{font-weight:800;font-size:16px;padding:6px 11px;border-radius:9px;border:2px solid;animation:fadeIn .3s}
+.chip.x1{color:var(--lime);border-color:var(--lime)} .chip.x2{color:var(--cyan);border-color:var(--cyan)}
+.chip.x3{color:var(--amber);border-color:var(--amber)} .chip.x3f{color:var(--red);border-color:var(--red)}
+.note{font-size:clamp(16px,1.4vw,20px);color:var(--muted);line-height:1.5;margin:0;transition:opacity .4s}
+.note b{color:var(--ink)}
+.hidden{opacity:0}
+
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.btns button{background:rgba(255,255,255,.06);color:var(--ink);border:2px solid rgba(255,255,255,.2);border-radius:10px;padding:9px 16px;font-weight:700;font-size:17px}
+.btns button:not(.ghost):hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
+.btns .ghost{font-size:14px;border-width:1px;padding:8px 15px;margin-left:auto;border-radius:999px}
+.stats{display:grid;grid-template-columns:1fr 1.2fr 1.1fr 1fr;gap:10px;margin-bottom:12px}
+.stats>div{background:rgba(255,255,255,.06);border-radius:12px;padding:9px 12px}
+.slab{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px;font-weight:700}
+.val{font-size:clamp(18px,1.8vw,26px);font-weight:800;font-variant-numeric:tabular-nums}
+.stats .avg .val{color:var(--cyan)} .stats .avc .val{color:var(--amber)} .stats .suc .val{color:var(--lime)}
+.longrow{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:10px}
+canvas{width:100%;height:min(27vh,240px);display:block;background:rgba(0,0,0,.25);border-radius:12px}
+.outs{background:rgba(0,0,0,.25);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.out .top{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:2px;gap:6px}
+.out .top span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+.out .track{height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden}
+.out .fill{height:100%;width:0;transition:width .15s}
+.grp{font-size:12px;color:var(--muted);border-left:2px solid var(--amber);padding-left:8px}
+
+/* ---------- chalkboard (shared look) ---------- */
+.board{background:var(--board);border:10px solid #6b4a2b;border-radius:8px;padding:14px 24px 12px;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 10px 30px rgba(0,0,0,.4);
+  font-family:'Kalam',cursive;color:var(--chalk)}
+.tbl{display:grid;grid-template-columns:1.25fr 1.15fr .75fr;row-gap:1px;align-items:center}
+.th{font-size:clamp(20px,1.9vw,28px);font-weight:700;border-bottom:3px solid rgba(243,241,230,.7);padding-bottom:1px;text-align:center}
+.td{font-size:clamp(19px,1.75vw,26px);text-align:center;border-radius:8px;transition:background .2s}
+.td small{font-size:.58em;opacity:.75;margin-left:5px}
+.td.rowhl{background:rgba(255,255,255,.1)}
+.rv{opacity:0;transform:translateY(6px);transition:opacity .45s,transform .45s}
+.rv.on{opacity:1;transform:none}
+.rv.d1.on{transition-delay:.5s} .rv.d2.on{transition-delay:1s}
+.sum{margin-top:6px;font-size:clamp(20px,1.9vw,28px);text-align:right;padding-right:6px}
+.bl{font-size:clamp(19px,1.75vw,26px);margin-top:4px}
+.short{margin-top:8px;border-top:2px dashed rgba(243,241,230,.35);padding-top:6px}
+.ruleline{display:inline-block;border:2px dashed rgba(243,241,230,.6);border-radius:8px;padding:1px 12px;font-size:.85em}
+.circ{display:inline-block;border:3px solid #ffd877;border-radius:50%;padding:0 12px;transform:rotate(-4deg);color:#ffd877}
+.cap{margin-top:10px;font-size:clamp(16px,1.4vw,20px);line-height:1.45;color:var(--muted);min-height:4.4em}
+.cap b{color:var(--ink)}
+
+/* ---------- payoff ---------- */
+.bigline{font-size:clamp(20px,2.1vw,30px);font-weight:800;margin:0 0 10px;line-height:1.3}
+#chart2{height:min(20vh,180px);margin-bottom:12px}
+.happen{background:rgba(0,0,0,.25);border-radius:12px;padding:12px 16px;margin-bottom:10px}
+.happen .h{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px}
+.hbars{display:flex;align-items:flex-end;gap:16px;height:96px}
+.hb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.hb .f{width:100%;border-radius:6px 6px 0 0;display:flex;align-items:flex-start;justify-content:center;color:#140a26;font-weight:800;font-size:15px;padding-top:3px;transition:height .8s ease}
+.hb .n{font-size:13px;color:var(--muted);margin-top:4px;text-align:center}
+.hsum{font-size:clamp(17px,1.6vw,22px);font-weight:800;align-self:center;white-space:nowrap}
+
+/* ---------- footer ---------- */
+footer{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:22px;padding:10px 28px 16px}
+.nav{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);color:var(--ink);border-radius:999px;padding:10px 22px;font-weight:700;font-size:16px}
+.nav:disabled{opacity:.3;cursor:default}
+.nav.primary{background:var(--pink);border-color:var(--pink);color:#fff}
+.dots{display:flex;gap:9px}
+.dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.2);border:none;padding:0}
+.dot.on{background:var(--amber);transform:scale(1.3)}
+
+@media (max-width:860px){
+  body{overflow:auto}
+  .app{display:block;height:auto}
+  header{padding:10px 16px}
+  .ep{display:none}
+  .cab{width:94vw}
+  .stage{padding:14px 8px}
+  .panel{padding:10px 18px 20px}
+  footer{position:sticky;bottom:0;background:rgba(26,15,46,.95);gap:12px;padding:10px}
+  .stats{grid-template-columns:1fr 1fr}
+  .longrow{grid-template-columns:1fr}
+  .board{padding:10px;border-width:7px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a href="../index.html">← All problems</a>
+    <div class="ep">PROBLEM 4 · <b>THREE TRIES</b></div>
+    <button id="soundBtn" class="ghost">Sound: on</button>
+  </header>
+
+  <div class="stage">
+    <div class="cab">
+      <div class="marquee">★ JSON FIGHTER ★</div>
+      <div class="screen">
+        <div class="hud"><span>PASS RATE <b>60%</b></span><span>SPENT <b id="spent">0¢</b></span></div>
+        <div class="slots" id="slots"></div>
+        <div class="banner" id="banner">INSERT COIN</div>
+      </div>
+      <div class="coins" id="coins"></div>
+      <div class="cablabel">3 credits per step · 5¢ each · unused credits are free</div>
+    </div>
+  </div>
+
+  <main class="panel">
+    <!-- 0 -->
+    <section class="scene">
+      <div class="kicker">THE QUESTION</div>
+      <h1 class="q">An AI agent has to send back JSON that passes a format check. Each attempt <span class="li">passes 60%</span> of the time. The agent gets <span class="cy">up to 3 attempts</span>, then gives up. Each attempt costs <span class="am">5¢</span>.</h1>
+      <p class="q2">What's the <b>expected number of attempts</b>, and the <b>expected cost</b>?</p>
+    </section>
+
+    <!-- 1 -->
+    <section class="scene">
+      <div class="kicker">GUT CHECK</div>
+      <h2>No math yet. Over thousands of steps, about how much does one step cost on average?</h2>
+      <div class="choices">
+        <button class="choice">about 5¢</button>
+        <button class="choice">about 8¢</button>
+        <button class="choice">about 10¢</button>
+        <button class="choice">15¢</button>
+      </div>
+      <p class="lead">Lock in a guess. We'll check it at the end.</p>
+    </section>
+
+    <!-- 2 -->
+    <section class="scene">
+      <div class="kicker">ONE STEP</div>
+      <h2>Press start. Watch how many credits the agent burns.</h2>
+      <button id="playOne" class="go">▶ START</button>
+      <div class="strip" id="strip"></div>
+      <p class="note hidden" id="oneNote">A step uses <b>1</b>, <b>2</b>, or <b>3</b> attempts. It only uses all 3 when the <b>first two fail</b>, and then the third one costs 5¢ whether it passes or not.</p>
+    </section>
+
+    <!-- 3 -->
+    <section class="scene">
+      <div class="kicker">THE LONG RUN</div>
+      <h2>Now run thousands of steps. Watch the average attempts.</h2>
+      <div class="btns">
+        <button data-n="100">×100 steps</button>
+        <button data-n="1000">×1,000</button>
+        <button data-n="10000">×10,000</button>
+        <button id="reset" class="ghost">Reset</button>
+      </div>
+      <div class="stats">
+        <div><span class="slab">Steps</span><span class="val" id="sN">0</span></div>
+        <div class="avg"><span class="slab">Avg attempts / step</span><span class="val" id="sAvg">—</span></div>
+        <div class="avc"><span class="slab">Avg cost / step</span><span class="val" id="sCost">—</span></div>
+        <div class="suc"><span class="slab">Steps that passed</span><span class="val" id="sSuc">—</span></div>
+      </div>
+      <div class="longrow">
+        <canvas id="chart1"></canvas>
+        <div class="outs" id="outs"></div>
+      </div>
+      <p class="note">Average = total attempts ÷ steps. Cost = attempts × 5¢.</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="scene">
+      <div class="kicker">ON PAPER</div>
+      <div class="board">
+        <div class="tbl">
+          <div class="th rv" data-s="1">X attempts</div>
+          <div class="th rv" data-s="2">p(X)</div>
+          <div class="th rv" data-s="3">X · p(X)</div>
+
+          <div class="td rv" data-s="1" data-row="0">1<small>pass</small></div>
+          <div class="td rv" data-s="2" data-row="0">0.6</div>
+          <div class="td rv" data-s="3" data-row="0">0.6</div>
+
+          <div class="td rv d1" data-s="1" data-row="1">2<small>fail, pass</small></div>
+          <div class="td rv d1" data-s="2" data-row="1">0.4 · 0.6 = 0.24</div>
+          <div class="td rv d1" data-s="3" data-row="1">0.48</div>
+
+          <div class="td rv d2" data-s="1" data-row="2">3<small>fail, fail</small></div>
+          <div class="td rv d2" data-s="2" data-row="2">0.4 · 0.4 = 0.16</div>
+          <div class="td rv d2" data-s="3" data-row="2">0.48</div>
+        </div>
+        <div class="sum rv" data-s="4">E(X) = 0.6 + 0.48 + 0.48 = <span class="circ">1.56 attempts</span></div>
+        <div class="bl rv" data-s="5" style="text-align:right">cost: 1.56 × 5¢ = <span class="circ">7.8¢</span></div>
+        <div class="short rv" data-s="6">
+          <div class="bl"><span class="ruleline">shortcut: add up P(each attempt happens)</span></div>
+          <div class="bl">1 &nbsp;+&nbsp; 0.4 &nbsp;+&nbsp; 0.4 · 0.4 &nbsp;=&nbsp; 1 + 0.4 + 0.16 &nbsp;=&nbsp; 1.56 ✓</div>
+        </div>
+      </div>
+      <div class="cap" id="cap"></div>
+    </section>
+
+    <!-- 5 -->
+    <section class="scene">
+      <div class="kicker">THE PAYOFF</div>
+      <p class="bigline">The board said <span class="cy">1.56 attempts</span> and <span class="am">7.8¢</span>. The arcade says <span class="cy" id="pAvg">—</span> and <span class="am" id="pCost">—</span>.</p>
+      <canvas id="chart2"></canvas>
+      <div class="happen">
+        <div class="h">How often does each attempt happen? <span id="hSim"></span></div>
+        <div class="hbars">
+          <div class="hb"><div class="f" id="hb1" style="background:var(--lime);height:0">1</div><div class="n">attempt 1<br>always</div></div>
+          <div class="hb"><div class="f" id="hb2" style="background:var(--cyan);height:0">0.4</div><div class="n">attempt 2<br>if #1 fails</div></div>
+          <div class="hb"><div class="f" id="hb3" style="background:var(--amber);height:0">0.16</div><div class="n">attempt 3<br>if #1 and #2 fail</div></div>
+          <div class="hsum">= <span class="cy">1.56</span> attempts</div>
+        </div>
+      </div>
+      <p class="note">Three tries cost you only 2.8¢ more than one try, on average, and the step passes <b>93.6%</b> of the time instead of 60% (1 − 0.4 × 0.4 × 0.4).</p>
+      <p class="note" style="margin-top:6px"><b>The trap:</b> 15¢ assumes all 3 credits get spent. Most steps stop early, so most credits are never used.</p>
+      <p class="note" id="pGuess" style="margin-top:6px"></p>
+    </section>
+  </main>
+
+  <footer>
+    <button class="nav" id="backBtn">← Back</button>
+    <div class="dots" id="dots"></div>
+    <button class="nav primary" id="nextBtn">Next →</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const P = 0.6, PRICE = 5, EV = 1.56, MAX = 3;
+
+  // one step: array of results (true = pass), stops at first pass or after 3
+  function step() {
+    const r = [];
+    while (r.length < MAX) { const ok = Math.random() < P; r.push(ok); if (ok) break; }
+    return r;
+  }
+  const kind = r => r.length === 3 ? (r[2] ? 2 : 3) : r.length - 1;   // 0,1,2 = passed on 1/2/3; 3 = gave up
+
+  // ---------- slots & coins ----------
+  const JSON_TXT = ['{\n "total":\n  42.10,\n "date":\n "11/27"\n}', '{\n "name":\n "Ada",\n "qty": 3\n}', '{\n "city":\n "Erie",\n "zip":\n "16546"\n}'];
+  const slots = [], coins = [];
+  for (let i = 0; i < MAX; i++) {
+    const s = document.createElement('div');
+    s.className = 'slot';
+    s.innerHTML = `<div class="lab">TRY ${i + 1}</div><div class="json">${JSON_TXT[i]}</div><div class="bar"><i></i></div><div class="res"></div>`;
+    $('slots').appendChild(s); slots.push(s);
+    const c = document.createElement('div'); c.className = 'coin'; c.textContent = '5¢';
+    $('coins').appendChild(c); coins.push(c);
+  }
+  function resetCab(msg) {
+    slots.forEach(s => { s.className = 'slot'; s.querySelector('.res').textContent = ''; s.querySelector('.bar i').style.width = '0'; });
+    coins.forEach(c => c.classList.remove('spent'));
+    $('spent').textContent = '0¢';
+    const b = $('banner'); b.className = 'banner'; b.textContent = msg || 'INSERT COIN';
+  }
+  function showStep(r, instant) {
+    resetCab('');
+    r.forEach((ok, i) => {
+      slots[i].className = 'slot ' + (ok ? 'pass' : 'fail');
+      slots[i].querySelector('.res').textContent = ok ? 'PASS' : 'FAIL';
+      slots[i].querySelector('.bar i').style.width = '100%';
+      coins[i].classList.add('spent');
+    });
+    for (let i = r.length; i < MAX; i++) { slots[i].classList.add('unused'); slots[i].querySelector('.res').textContent = '—'; }
+    $('spent').textContent = (r.length * PRICE) + '¢';
+    const b = $('banner'), ok = r[r.length - 1];
+    b.className = 'banner ' + (ok ? 'ok' : 'bad');
+    b.textContent = ok ? `PASSED · ${r.length} ${r.length === 1 ? 'TRY' : 'TRIES'} · ${r.length * PRICE}¢` : `GAME OVER · 3 TRIES · 15¢`;
+  }
+
+  // ---------- sound ----------
+  let actx = null, soundOn = true;
+  function tone(freq, dur, vol, when, type) {
+    if (!soundOn) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime + (when || 0);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'square'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const coinSnd = () => { tone(988, 0.07, 0.04); tone(1319, 0.14, 0.04, 0.07); };
+  const passSnd = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.1, 0.04, i * 0.07));
+  const failSnd = () => { tone(220, 0.12, 0.05); tone(165, 0.2, 0.05, 0.1); };
+  const overSnd = () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.16, 0.05, i * 0.13));
+  $('soundBtn').onclick = () => { soundOn = !soundOn; $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); };
+
+  // ---------- stats ----------
+  const st = { n: 0, att: 0, pass: 0, hist: [], kinds: [0, 0, 0, 0], reach: [0, 0, 0] };
+  function record(r) {
+    st.n++; st.att += r.length; st.pass += r[r.length - 1] ? 1 : 0; st.kinds[kind(r)]++;
+    for (let i = 0; i < r.length; i++) st.reach[i]++;
+    st.hist.push(st.att / st.n);
+  }
+  const OUTS = [['1 try · passed', '#b6ff3b'], ['2 tries · passed', '#3ff0ff'], ['3 tries · passed', '#ffc23b'], ['3 tries · gave up', '#ff4d4d']];
+  const outEls = OUTS.map(([lab, col]) => {
+    const d = document.createElement('div'); d.className = 'out';
+    d.innerHTML = `<div class="top"><span style="color:${col}">${lab}</span><span>—</span></div><div class="track"><div class="fill" style="background:${col}"></div></div>`;
+    $('outs').appendChild(d); return d;
+  });
+  const g = document.createElement('div'); g.className = 'grp'; g.textContent = 'both 3-try endings spend 3 credits, so on paper they share one row: X = 3';
+  $('outs').appendChild(g);
+  function updateStats() {
+    $('sN').textContent = st.n.toLocaleString();
+    const a = st.n ? st.att / st.n : null;
+    $('sAvg').textContent = a === null ? '—' : a.toFixed(2);
+    $('sCost').textContent = a === null ? '—' : (a * PRICE).toFixed(1) + '¢';
+    $('sSuc').textContent = st.n ? (st.pass / st.n * 100).toFixed(1) + '%' : '—';
+    $('pAvg').textContent = a === null ? '—' : a.toFixed(2) + ' attempts';
+    $('pCost').textContent = a === null ? '—' : (a * PRICE).toFixed(1) + '¢';
+    outEls.forEach((d, i) => {
+      const f = st.n ? st.kinds[i] / st.n : 0;
+      d.querySelector('.top span:last-child').textContent = st.n ? (f * 100).toFixed(1) + '%' : '—';
+      d.querySelector('.fill').style.width = (f * 100) + '%';
+    });
+    drawAll();
+  }
+
+  // ---------- one step ----------
+  let busy = false;
+  const strip = $('strip');
+  $('playOne').onclick = () => {
+    if (busy) return;
+    busy = true; setControls();
+    resetCab('');
+    const r = step();
+    let i = 0;
+    (function tryNext() {
+      const s = slots[i];
+      s.className = 'slot live'; coins[i].classList.add('spent'); coinSnd();
+      $('spent').textContent = ((i + 1) * PRICE) + '¢';
+      $('banner').className = 'banner'; $('banner').textContent = `TRY ${i + 1}…`;
+      const bar = s.querySelector('.bar i'), t0 = performance.now();
+      (function fill(now) {
+        const k = Math.min(1, (now - t0) / 800);
+        bar.style.width = (k * 100) + '%';
+        if (k < 1) { requestAnimationFrame(fill); return; }
+        const ok = r[i];
+        s.className = 'slot ' + (ok ? 'pass' : 'fail');
+        s.querySelector('.res').textContent = ok ? 'PASS' : 'FAIL';
+        i++;
+        if (ok) { passSnd(); return setTimeout(finish, 300); }
+        failSnd();
+        if (i < MAX) setTimeout(tryNext, 450);
+        else { setTimeout(overSnd, 200); setTimeout(finish, 400); }
+      })(t0);
+    })();
+    function finish() {
+      showStep(r);
+      record(r); updateStats();
+      const c = document.createElement('div');
+      const k = kind(r);
+      c.className = 'chip ' + ['x1', 'x2', 'x3', 'x3f'][k];
+      c.textContent = `${r.length} · ${r.length * PRICE}¢`;
+      strip.appendChild(c);
+      while (strip.children.length > 12) strip.removeChild(strip.firstChild);
+      if (strip.children.length >= 3) $('oneNote').classList.remove('hidden');
+      busy = false; setControls();
+    }
+  };
+
+  // ---------- bursts ----------
+  let afterBurst = null;
+  function burst(n, dur, done) {
+    if (busy) return;
+    busy = true; setControls();
+    const t0 = performance.now();
+    let made = 0, lastShow = 0;
+    function frame(now) {
+      const k = Math.max(0, Math.min(1, (now - t0) / dur));
+      const want = Math.floor(n * (k < 1 ? Math.pow(k, 1.3) : 1));
+      let last = null;
+      while (made < want) { last = step(); record(last); made++; }
+      if (last && now - lastShow > 120) { lastShow = now; showStep(last); }
+      updateStats();
+      if (k < 1) { requestAnimationFrame(frame); return; }
+      busy = false; setControls();
+      const cb = done || afterBurst; afterBurst = null;
+      if (cb) cb();
+    }
+    requestAnimationFrame(frame);
+  }
+  const durFor = n => (n <= 100 ? 2000 : n <= 1000 ? 3000 : 4200);
+  document.querySelectorAll('.btns button[data-n]').forEach(b => {
+    b.onclick = () => { const n = +b.dataset.n; burst(n, durFor(n)); };
+  });
+  $('reset').onclick = () => {
+    if (busy) return;
+    st.n = 0; st.att = 0; st.pass = 0; st.hist = []; st.kinds = [0, 0, 0, 0]; st.reach = [0, 0, 0];
+    strip.innerHTML = ''; $('oneNote').classList.add('hidden');
+    resetCab(); updateStats();
+  };
+  function setControls() {
+    $('playOne').disabled = busy;
+    document.querySelectorAll('.btns button').forEach(b => b.disabled = busy);
+  }
+
+  // ---------- chart ----------
+  let targetProg = 0;
+  const LO = 0.8, HI = 3.2;
+  function drawChart(cv, showTarget) {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const L = 36, Rr = 14, T = 10, B = 22, pw = w - L - Rr, ph = h - T - B;
+    const y = v => T + ph * (HI - v) / (HI - LO);
+    c.font = '700 12px Rubik, sans-serif'; c.textBaseline = 'middle';
+    [1, 1.5, 2, 2.5, 3].forEach(v => {
+      c.strokeStyle = Number.isInteger(v) ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.06)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(L, y(v)); c.lineTo(L + pw, y(v)); c.stroke();
+      c.fillStyle = '#a99cc9'; c.textAlign = 'right'; c.fillText(v, L - 8, y(v));
+    });
+    const n = st.hist.length, xmax = Math.max(10, n);
+    c.fillStyle = '#a99cc9';
+    c.textAlign = 'right'; c.fillText(xmax.toLocaleString() + ' steps', L + pw, h - 8);
+    c.textAlign = 'left'; c.fillText('0', L, h - 8);
+    if (showTarget && targetProg > 0) {
+      c.save(); c.strokeStyle = '#ffc23b'; c.lineWidth = 2.5; c.setLineDash([8, 6]);
+      c.beginPath(); c.moveTo(L, y(EV)); c.lineTo(L + pw * targetProg, y(EV)); c.stroke(); c.restore();
+      if (targetProg >= 1) {
+        c.fillStyle = '#ffc23b'; c.font = '800 14px Rubik, sans-serif'; c.textAlign = 'right';
+        c.fillText('E(X) = 1.56 attempts', L + pw - 4, y(EV) - 13);
+      }
+    }
+    if (!n) return;
+    c.save(); c.beginPath(); c.rect(L, T, pw + Rr, ph); c.clip();
+    const stp = Math.max(1, Math.floor(n / (pw * 1.5)));
+    c.strokeStyle = '#3ff0ff'; c.lineWidth = 2.5; c.lineJoin = 'round';
+    c.beginPath();
+    for (let i = 0; i < n; i += stp) {
+      const x = L + pw * (i + 1) / xmax;
+      i === 0 ? c.moveTo(x, y(st.hist[i])) : c.lineTo(x, y(st.hist[i]));
+    }
+    const xl = L + pw * n / xmax, yl = y(st.hist[n - 1]);
+    c.lineTo(xl, yl); c.stroke();
+    c.fillStyle = '#3ff0ff'; c.beginPath(); c.arc(xl, yl, 5, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+  function drawAll() { drawChart($('chart1'), false); drawChart($('chart2'), true); }
+  window.addEventListener('resize', drawAll);
+
+  // ---------- chalkboard steps ----------
+  const MAXSTEP = 6;
+  const CAPS = [
+    "Same question, now on paper. The usual table, then the cost, then the shortcut from One Retry. Click <b>Next</b> for each step.",
+    "<b>Step 1 · Outcomes, X.</b> The step stops at the first pass, so it uses 1, 2, or 3 attempts. X = 3 means the first two failed. The third attempt happens either way, pass or fail.",
+    "<b>Step 2 · Probabilities, p(X).</b> Multiply along each path. 1 attempt: pass on the first, 0.6. 2 attempts: fail then pass, 0.4 · 0.6 = 0.24. 3 attempts: fail, fail, 0.4 · 0.4 = 0.16. Check: 0.6 + 0.24 + 0.16 = 1.",
+    "<b>Step 3 · Multiply across.</b> 1 · 0.6 = 0.6, 2 · 0.24 = 0.48, 3 · 0.16 = 0.48.",
+    "<b>Step 4 · Add the last column.</b> The expected number of attempts is <b>1.56</b>.",
+    "<b>Step 5 · Now the cost.</b> Every attempt costs 5¢: 1.56 × 5¢ = <b>7.8¢</b> per step.",
+    "<b>Step 6 · The shortcut.</b> Attempt 1 always happens: 1. Attempt 2 happens if #1 fails: 0.4. Attempt 3 happens if #1 and #2 both fail: 0.4 · 0.4 = 0.16. Add them: 1.56, the same answer."
+  ];
+  let bStep = 0;
+  const rvs = [...document.querySelectorAll('.board .rv')];
+  function setBoard(s) {
+    bStep = s;
+    rvs.forEach(el => el.classList.toggle('on', +el.dataset.s <= s));
+    $('cap').innerHTML = CAPS[s];
+    updateNav();
+  }
+  document.querySelectorAll('.td').forEach(td => {
+    td.addEventListener('mouseenter', () => document.querySelectorAll('.td').forEach(x => x.classList.toggle('rowhl', x.dataset.row === td.dataset.row)));
+    td.addEventListener('mouseleave', () => document.querySelectorAll('.td').forEach(x => x.classList.remove('rowhl')));
+  });
+
+  // ---------- gut check ----------
+  let guess = null;
+  document.querySelectorAll('.choice').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.choice').forEach(x => x.classList.toggle('on', x === b));
+      guess = b.textContent;
+    };
+  });
+
+  // ---------- payoff ----------
+  function growBars() {
+    [['hb1', 1], ['hb2', 0.4], ['hb3', 0.16]].forEach(([id, v], i) => {
+      $(id).style.height = '0';
+      setTimeout(() => $(id).style.height = (v * 100) + '%', 200 + i * 450);
+    });
+    $('hSim').textContent = st.n ? `· in the sim: ${(st.reach[0] / st.n).toFixed(2)}, ${(st.reach[1] / st.n).toFixed(2)}, ${(st.reach[2] / st.n).toFixed(2)}` : '';
+  }
+  function animateTarget() {
+    growBars();
+    const t0 = performance.now();
+    (function f(now) {
+      targetProg = Math.max(0, Math.min(1, (now - t0) / 1100));
+      drawAll();
+      if (targetProg < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  function enterPayoff() {
+    targetProg = 0;
+    $('pGuess').textContent = guess ? `Your gut said ${guess}.` : '';
+    ['hb1', 'hb2', 'hb3'].forEach(id => $(id).style.height = '0');
+    if (busy) afterBurst = animateTarget;
+    else if (st.n < 5000) burst(10000, 4200, animateTarget);
+    else animateTarget();
+  }
+
+  // ---------- navigation ----------
+  const scenes = [...document.querySelectorAll('.scene')];
+  const BOARD = 4, PAYOFF = 5;
+  let cur = 0;
+  scenes.forEach((_, i) => {
+    const d = document.createElement('button');
+    d.className = 'dot'; d.setAttribute('aria-label', 'Scene ' + (i + 1));
+    d.onclick = () => show(i, false);
+    $('dots').appendChild(d);
+  });
+  function show(i, fromBack) {
+    cur = i;
+    scenes.forEach((s, j) => s.classList.toggle('active', j === i));
+    [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === i));
+    if (i === BOARD) setBoard(fromBack ? MAXSTEP : 0);
+    if (i === PAYOFF) enterPayoff();
+    updateNav();
+    requestAnimationFrame(drawAll);
+  }
+  function updateNav() {
+    $('backBtn').disabled = cur === 0;
+    $('nextBtn').disabled = cur === scenes.length - 1;
+    $('nextBtn').textContent = (cur === BOARD && bStep < MAXSTEP) ? 'Next step →' : 'Next →';
+  }
+  function next() {
+    if (cur === BOARD && bStep < MAXSTEP) { setBoard(bStep + 1); return; }
+    if (cur < scenes.length - 1) show(cur + 1, false);
+  }
+  function back() {
+    if (cur === BOARD && bStep > 0) { setBoard(bStep - 1); return; }
+    if (cur > 0) show(cur - 1, true);
+  }
+  $('nextBtn').onclick = next;
+  $('backBtn').onclick = back;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); back(); }
+  });
+
+  resetCab();
+  show(0, false);
+  updateStats();
+})();
+</script>
+</body>
+</html>

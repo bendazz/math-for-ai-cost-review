@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The AI Detector's Bill · What Will It Cost?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,700;6..72,800&family=Source+Sans+3:wght@400;600;700;800&family=Special+Elite&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef1f6; --paper:#fffdf8; --ink:#1b2440; --soft:#5b6582; --line:#d9deea;
+  --ai:#7c3aed; --ai-soft:#ede5ff; --hum:#0f766e; --hum-soft:#d6f3ef; --red:#d1242f; --blue:#1d4ed8; --gold:#b7791f;
+  --board:#233a2f; --chalk:#f3f1e6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:'Source Sans 3',system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr);grid-template-rows:auto 1fr auto;height:100vh}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 28px;border-bottom:3px double var(--line);background:var(--paper)}
+header a{color:var(--soft);text-decoration:none;font-weight:700}
+header a:hover{color:var(--ink)}
+.ep{font-family:'Newsreader',serif;font-weight:700;color:var(--soft);font-size:18px}
+.ep b{color:var(--red)}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--soft);border-radius:999px;padding:6px 14px;font-size:14px}
+.ghost:hover{color:var(--ink);border-color:var(--soft)}
+
+/* ---------- stage: essay + live matrix ---------- */
+.stage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:14px;padding:0 16px}
+.essay{width:min(40vw,520px);height:min(22vh,190px);background:var(--paper);border-radius:6px;box-shadow:0 10px 26px rgba(27,36,64,.12);position:relative;overflow:hidden;padding:16px 22px;
+  background-image:repeating-linear-gradient(transparent 0 23px,#dbe4f3 23px 24px);background-position:0 46px}
+.essay .ttl{font-family:'Newsreader',serif;font-weight:700;font-size:18px;margin-bottom:6px}
+.essay .by{font-size:13px;color:var(--soft)}
+.essay .lines{margin-top:10px;display:flex;flex-direction:column;gap:11px}
+.essay .lines i{display:block;height:3px;background:#c5cde0;border-radius:2px}
+.scan{position:absolute;left:0;right:0;height:40px;top:-40px;background:linear-gradient(transparent,rgba(124,58,237,.25),transparent);pointer-events:none}
+.scan.go{animation:scan 1s ease-in-out}
+@keyframes scan{from{top:-40px}to{top:100%}}
+.stamp{position:absolute;right:20px;top:22px;font-family:'Special Elite',monospace;font-size:clamp(20px,2vw,28px);border:4px solid;padding:4px 12px;border-radius:6px;transform:rotate(-10deg) scale(1.6);opacity:0;transition:transform .25s cubic-bezier(.3,1.6,.5,1),opacity .2s}
+.stamp.on{opacity:.92;transform:rotate(-10deg) scale(1)}
+.stamp.fl{color:var(--red);border-color:var(--red)} .stamp.cl{color:var(--hum);border-color:var(--hum)}
+.truth{position:absolute;left:22px;bottom:12px;font-weight:800;font-size:15px;padding:4px 10px;border-radius:999px;opacity:0;transition:opacity .3s}
+.truth.on{opacity:1}
+.truth.ai{background:var(--ai-soft);color:var(--ai)} .truth.hu{background:var(--hum-soft);color:var(--hum)}
+.verdict{position:absolute;right:20px;bottom:12px;font-weight:800;font-size:15px;opacity:0;transition:opacity .3s}
+.verdict.on{opacity:1}
+
+.cm{width:min(40vw,520px);display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:stretch}
+.cm .h{font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;text-align:center;padding:4px;color:var(--soft)}
+.cm .h.ai{color:var(--ai)} .cm .h.hu{color:var(--hum)}
+.cm .rl{font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;padding:0 2px}
+.cell{background:var(--paper);border-radius:10px;padding:10px 12px;box-shadow:0 0 0 1.5px var(--line);transition:box-shadow .2s,transform .2s;position:relative;min-height:clamp(70px,10vh,96px)}
+.cell .nm{font-size:12.5px;font-weight:700;color:var(--soft)}
+.cell .ct{font-family:'Newsreader',serif;font-weight:800;font-size:clamp(24px,2.4vw,34px);line-height:1.05}
+.cell .hm{font-size:12.5px;font-weight:800}
+.cell.harm .hm{color:var(--red)} .cell.ok .hm{color:var(--hum)}
+.cell.hit{box-shadow:0 0 0 3px var(--gold);transform:scale(1.03)}
+.cell.bad{background:#fff3f2}
+
+/* ---------- panel / scenes ---------- */
+.panel{position:relative;padding:10px 44px 10px 12px;min-height:0;display:flex;align-items:center}
+.scene{display:none;width:100%}
+.scene.active{display:block;animation:fadeIn .45s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.kicker{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--red);font-weight:800;margin-bottom:12px}
+h1.q{font-family:'Newsreader',serif;font-size:clamp(23px,2.4vw,36px);line-height:1.22;margin:0 0 14px;font-weight:700}
+.facts{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.facts li{background:var(--paper);border-radius:10px;padding:9px 14px;font-size:clamp(16px,1.45vw,20px);border-left:5px solid var(--c,var(--line))}
+.q2{font-size:clamp(19px,1.9vw,27px);line-height:1.35;margin:0;font-weight:700}
+h2{font-family:'Newsreader',serif;font-size:clamp(23px,2.3vw,34px);line-height:1.2;margin:0 0 18px;font-weight:700}
+.ca{color:var(--ai)} .ch{color:var(--hum)} .cr{color:var(--red)}
+.lead{font-size:clamp(16px,1.45vw,20px);line-height:1.5;color:var(--soft);margin:0 0 16px}
+.lead b{color:var(--ink)}
+
+.choices{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 20px}
+.choice{background:var(--paper);border:2px solid var(--line);color:var(--ink);border-radius:12px;padding:13px 26px;font-size:clamp(20px,2vw,28px);font-weight:800;transition:.15s}
+.choice:hover{border-color:var(--ink)}
+.choice.on{background:var(--ink);color:#fff;border-color:var(--ink);transform:translateY(-3px)}
+
+.go{background:var(--ink);color:#fff;border:none;border-radius:12px;padding:14px 30px;font-weight:800;font-size:clamp(17px,1.7vw,22px)}
+.go:active{transform:translateY(2px)}
+.go:disabled,.btns button:disabled{opacity:.4;cursor:default}
+.strip{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 14px;min-height:40px;align-items:center}
+.chip{font-weight:800;font-size:15px;padding:6px 11px;border-radius:8px;animation:fadeIn .3s}
+.chip.z{background:#e7ecf5;color:var(--soft)} .chip.m{background:#fde9d7;color:#a0520e} .chip.f{background:#fde0e1;color:var(--red)}
+.note{font-size:clamp(15px,1.35vw,19px);color:var(--soft);line-height:1.5;margin:0;transition:opacity .4s}
+.note b{color:var(--ink)}
+.hidden{opacity:0}
+
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.btns button{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:9px 16px;font-weight:800;font-size:16px}
+.btns button:hover:not(:disabled){border-color:var(--ink)}
+.btns .ghost{font-size:14px;border-width:1px;padding:8px 15px;margin-left:auto;border-radius:999px}
+.stats{display:grid;grid-template-columns:1fr 1fr 1.2fr 1.2fr;gap:10px;margin-bottom:12px}
+.stats>div{background:var(--paper);border-radius:12px;padding:9px 12px;box-shadow:0 0 0 1px var(--line)}
+.slab{display:block;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin-bottom:2px;font-weight:800}
+.val{font-family:'Newsreader',serif;font-weight:800;font-size:clamp(19px,1.9vw,27px)}
+.stats .avg{background:var(--ink)} .stats .avg .slab{color:#b9c2da} .stats .avg .val{color:#fff}
+.stats .k1{background:var(--red)} .stats .k1 .slab{color:#ffd3d5} .stats .k1 .val{color:#fff}
+canvas{width:100%;height:min(30vh,260px);display:block;background:var(--paper);border-radius:12px;box-shadow:0 0 0 1px var(--line);margin-bottom:10px}
+
+/* ---------- chalkboard (shared look) ---------- */
+.board{background:var(--board);border:10px solid #6b4a2b;border-radius:8px;padding:14px 22px 12px;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 10px 30px rgba(0,0,0,.2);
+  font-family:'Kalam',cursive;color:var(--chalk)}
+.bwrap{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}
+.cg{display:grid;grid-template-columns:auto 1fr 1fr;gap:0}
+.cg .ch2{font-size:clamp(16px,1.5vw,22px);font-weight:700;text-align:center;padding:0 4px 4px}
+.cg .rh{font-size:clamp(15px,1.35vw,20px);font-weight:700;writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;padding:0 6px}
+.sq{border:2.5px solid rgba(243,241,230,.85);margin:-1.25px;position:relative;min-height:clamp(108px,15vh,138px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(30px,3vw,38px) 6px 8px}
+.sq .ins{position:absolute;top:0;right:0;border-left:2.5px solid rgba(243,241,230,.85);border-bottom:2.5px solid rgba(243,241,230,.85);min-width:clamp(52px,4.6vw,66px);height:clamp(28px,2.6vw,34px);display:flex;align-items:center;justify-content:center;font-size:clamp(15px,1.4vw,20px);color:#ffd877}
+.sq .hv{font-size:clamp(26px,2.6vw,38px);line-height:1}
+.sq .pr{font-size:clamp(14px,1.3vw,19px);margin-top:2px}
+.sq.lit{background:rgba(255,216,119,.1)}
+.side .sl{font-size:clamp(15px,1.4vw,20px);margin:3px 0;white-space:nowrap}
+.side .sh{font-size:clamp(14px,1.25vw,18px);color:rgba(243,241,230,.8);margin-bottom:4px}
+.side .sl.lit{color:#ffd877}
+.kr{color:#ff9a9d}
+.sumb{margin-top:10px;font-size:clamp(19px,1.8vw,26px);text-align:right;padding-right:4px}
+.rv{opacity:0;transform:translateY(5px);transition:opacity .45s,transform .45s}
+.rv.on{opacity:1;transform:none}
+.rv.d1.on{transition-delay:.35s} .rv.d2.on{transition-delay:.7s} .rv.d3.on{transition-delay:1.05s}
+.circ{display:inline-block;border:3px solid #ffd877;border-radius:50%;padding:0 12px;transform:rotate(-4deg);color:#ffd877}
+.cap{margin-top:10px;font-size:clamp(15px,1.35vw,19px);line-height:1.45;color:var(--soft);min-height:4.4em}
+.cap b{color:var(--ink)}
+
+/* ---------- payoff ---------- */
+.bigline{font-family:'Newsreader',serif;font-size:clamp(21px,2.2vw,32px);font-weight:700;margin:0 0 10px;line-height:1.25}
+#chart2{height:min(20vh,180px)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
+.two>div{background:var(--paper);border-radius:12px;padding:10px 14px;box-shadow:0 0 0 1px var(--line)}
+.two .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);font-weight:800;margin-bottom:4px}
+.two .ln{font-size:clamp(14px,1.3vw,17px);line-height:1.5}
+.two .tot{font-weight:800;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.harmbar{display:flex;height:28px;border-radius:6px;overflow:hidden;margin:6px 0 4px}
+.harmbar div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px}
+
+/* ---------- footer ---------- */
+footer{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:22px;padding:10px 28px 16px}
+.nav{background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:10px 22px;font-weight:800;font-size:16px}
+.nav:disabled{opacity:.35;cursor:default}
+.nav.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.dots{display:flex;gap:9px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);border:none;padding:0}
+.dot.on{background:var(--red);transform:scale(1.3)}
+
+@media (max-width:860px){
+  body{overflow:auto}
+  .app{display:block;height:auto}
+  header{padding:10px 16px}
+  .ep{display:none}
+  .essay,.cm{width:94vw}
+  .stage{padding:14px 0}
+  .panel{padding:10px 18px 20px}
+  footer{position:sticky;bottom:0;background:rgba(238,241,246,.96);gap:12px;padding:10px}
+  .stats,.two{grid-template-columns:1fr 1fr}
+  .bwrap{grid-template-columns:1fr}
+  .board{padding:10px;border-width:7px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a href="../index.html">← All problems</a>
+    <div class="ep">Problem 8 · <b>The AI Detector's Bill</b></div>
+    <button id="soundBtn" class="ghost">Sound: on</button>
+  </header>
+
+  <div class="stage">
+    <div class="essay" id="essay">
+      <div class="ttl" id="eTitle">Essay #—</div>
+      <div class="by" id="eBy">English 101 · waiting for an essay…</div>
+      <div class="lines"><i style="width:96%"></i><i style="width:92%"></i><i style="width:98%"></i><i style="width:70%"></i></div>
+      <div class="scan" id="scan"></div>
+      <div class="stamp" id="stamp"></div>
+      <div class="truth" id="truth"></div>
+      <div class="verdict" id="verd"></div>
+    </div>
+    <div class="cm" id="cm">
+      <div></div><div class="h ai">AI-written</div><div class="h hu">Human-written</div>
+      <div class="rl">Flagged</div>
+      <div class="cell ok" id="c0"><div class="nm">caught it</div><div class="ct" id="n0">0</div><div class="hm">0 harm</div></div>
+      <div class="cell harm bad" id="c1"><div class="nm">false accusation</div><div class="ct" id="n1">0</div><div class="hm">10 harm each</div></div>
+      <div class="rl">Not flagged</div>
+      <div class="cell harm" id="c2"><div class="nm">missed it</div><div class="ct" id="n2">0</div><div class="hm">1 harm each</div></div>
+      <div class="cell ok" id="c3"><div class="nm">cleared, correctly</div><div class="ct" id="n3">0</div><div class="hm">0 harm</div></div>
+    </div>
+  </div>
+
+  <main class="panel">
+    <!-- 0 -->
+    <section class="scene">
+      <div class="kicker">The question</div>
+      <h1 class="q">A school runs an AI-writing detector on 1,000 essays.</h1>
+      <ul class="facts">
+        <li style="--c:var(--ai)"><b class="ca">20%</b> of the essays were actually written by AI.</li>
+        <li style="--c:var(--ink)">The detector <b>catches 80%</b> of the AI essays, and <b>wrongly flags 5%</b> of the human essays.</li>
+        <li style="--c:var(--red)">A <b class="cr">false accusation</b> (flagging a student's own work) is <b>10 points</b> of harm. A <b>missed</b> AI essay is <b>1 point</b>.</li>
+      </ul>
+      <p class="q2">What's the expected harm per essay? Per 1,000 essays?</p>
+    </section>
+
+    <!-- 1 -->
+    <section class="scene">
+      <div class="kicker">Gut check</div>
+      <h2>No math yet. About how many points of harm does the detector cause per 1,000 essays?</h2>
+      <div class="choices">
+        <button class="choice">80</button>
+        <button class="choice">440</button>
+        <button class="choice">800</button>
+        <button class="choice">1,000</button>
+      </div>
+      <p class="lead">Lock in a guess. We'll check it at the end.</p>
+    </section>
+
+    <!-- 2 -->
+    <section class="scene">
+      <div class="kicker">One essay</div>
+      <h2>Run one essay through the detector. Which of the four squares does it land in?</h2>
+      <button id="oneBtn" class="go">Check an essay</button>
+      <div class="strip" id="strip"></div>
+      <p class="note hidden" id="oneNote">Every essay lands in exactly one of the four squares. Two squares do no harm. One costs <b>1</b>, and one costs <b>10</b>.</p>
+    </section>
+
+    <!-- 3 -->
+    <section class="scene">
+      <div class="kicker">The long run</div>
+      <h2>Now check thousands of essays. Watch the four squares fill, and the harm per essay settle.</h2>
+      <div class="btns">
+        <button data-n="1000">×1,000 essays</button>
+        <button data-n="10000">×10,000</button>
+        <button id="reset" class="ghost">Reset</button>
+      </div>
+      <div class="stats">
+        <div><span class="slab">Essays</span><span class="val" id="sN">0</span></div>
+        <div><span class="slab">Total harm</span><span class="val" id="sH">0</span></div>
+        <div class="avg"><span class="slab">Harm per essay</span><span class="val" id="sAvg">—</span></div>
+        <div class="k1"><span class="slab">Per 1,000 essays</span><span class="val" id="sK">—</span></div>
+      </div>
+      <canvas id="chart1"></canvas>
+      <p class="note">Look at the matrix: the four counts head toward <b>160, 40, 40, 760</b> per 1,000.</p>
+    </section>
+
+    <!-- 4 -->
+    <section class="scene">
+      <div class="kicker">On paper</div>
+      <div class="board">
+        <div class="bwrap">
+          <div class="cg rv" data-s="1">
+            <div></div><div class="ch2">AI</div><div class="ch2">human</div>
+            <div class="rh">flagged</div>
+            <div class="sq" id="q0"><div class="ins"><span class="rv" data-s="4">0.16</span></div><div class="hv rv" data-s="2">0</div><div class="pr rv" data-s="5">0 · 0.16 = 0</div></div>
+            <div class="sq" id="q1"><div class="ins"><span class="rv" data-s="4">0.04</span></div><div class="hv rv kr" data-s="2">10</div><div class="pr rv d1" data-s="5">10 · 0.04 = 0.4</div></div>
+            <div class="rh">not flagged</div>
+            <div class="sq" id="q2"><div class="ins"><span class="rv" data-s="4">0.04</span></div><div class="hv rv kr" data-s="2">1</div><div class="pr rv d2" data-s="5">1 · 0.04 = 0.04</div></div>
+            <div class="sq" id="q3"><div class="ins"><span class="rv" data-s="4">0.76</span></div><div class="hv rv" data-s="2">0</div><div class="pr rv d3" data-s="5">0 · 0.76 = 0</div></div>
+          </div>
+          <div class="side">
+            <div class="sh rv" data-s="3">P(AI) = 0.2, &nbsp;P(human) = 0.8</div>
+            <div class="sl rv" data-s="3" id="l0">AI, flagged: 0.2 × 0.8 = 0.16</div>
+            <div class="sl rv d1" data-s="3" id="l1">human, flagged: 0.8 × 0.05 = 0.04</div>
+            <div class="sl rv d2" data-s="3" id="l2">AI, not flagged: 0.2 × 0.2 = 0.04</div>
+            <div class="sl rv d3" data-s="3" id="l3">human, not flagged: 0.8 × 0.95 = 0.76</div>
+            <div class="sh rv d3" data-s="3" style="margin-top:6px">check: 0.16 + 0.04 + 0.04 + 0.76 = 1 ✓</div>
+          </div>
+        </div>
+        <div class="sumb rv" data-s="6">E(harm) = 0 + 0.4 + 0.04 + 0 = <span class="circ">0.44 per essay</span></div>
+        <div class="sumb rv" data-s="7">× 1,000 essays = <span class="circ">440 points</span></div>
+      </div>
+      <div class="cap" id="cap"></div>
+    </section>
+
+    <!-- 5 -->
+    <section class="scene">
+      <div class="kicker">The payoff</div>
+      <p class="bigline">The board said <span class="cr">0.44</span> per essay, <span class="cr">440</span> per 1,000. The detector says <span class="cr" id="pAvg">—</span> and <span class="cr" id="pK">—</span>.</p>
+      <canvas id="chart2"></canvas>
+      <div class="two">
+        <div>
+          <div class="k">Another way: count the mistakes</div>
+          <div class="ln">AI essays: 200 → missed 20% = <b>40</b> misses × 1 = 40</div>
+          <div class="ln">Human essays: 800 → flagged 5% = <b>40</b> false accusations × 10 = 400</div>
+          <div class="ln tot">40 + 400 = 440 per 1,000 ✓</div>
+        </div>
+        <div>
+          <div class="k">Where the harm comes from</div>
+          <div class="harmbar"><div style="flex:40;background:#e98a3a">40</div><div style="flex:400;background:var(--red)">400 from false accusations</div></div>
+          <div class="ln">The two mistakes happen <b>equally often</b> (40 each), but false accusations cause <b>10 times</b> the harm.</div>
+        </div>
+      </div>
+      <p class="note"><b>The trap:</b> 80 counts every mistake as 1 point. The squares only matter after you multiply by how much each one hurts.</p>
+      <p class="note" id="pGuess" style="margin-top:6px"></p>
+    </section>
+  </main>
+
+  <footer>
+    <button class="nav" id="backBtn">← Back</button>
+    <div class="dots" id="dots"></div>
+    <button class="nav primary" id="nextBtn">Next →</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const PAI = 0.2, CATCH = 0.8, FALSE = 0.05, HFALSE = 10, HMISS = 1, EV = 0.44;
+  // cell index: 0 AI+flagged, 1 human+flagged, 2 AI+not, 3 human+not
+  const HARM = [0, HFALSE, HMISS, 0];
+  function essay() {
+    const ai = Math.random() < PAI;
+    const flagged = Math.random() < (ai ? CATCH : FALSE);
+    return ai ? (flagged ? 0 : 2) : (flagged ? 1 : 3);
+  }
+  const TITLES = ['The Great Gatsby and the American Dream', 'Why We Should Keep Recess', 'My Summer Job at the Marina', 'Climate Change and Lake Erie',
+    'Is Social Media Good for Teens?', 'The Causes of World War I', 'A Review of Hamlet', 'Should College Be Free?', 'What My Grandmother Taught Me', 'The Ethics of Self-Driving Cars'];
+  const NAMES = ['Jordan P.', 'Maya R.', 'Eli T.', 'Sofia K.', 'Marcus D.', 'Ava L.', 'Noah S.', 'Priya N.', 'Liam O.', 'Chloe W.'];
+
+  // ---------- sound ----------
+  let actx = null, soundOn = true;
+  function tone(freq, dur, vol, when, type) {
+    if (!soundOn) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime + (when || 0);
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const scanSnd = () => { for (let t = 0; t < .8; t += .1) tone(500 + t * 600, .06, .02, t, 'sine'); };
+  const stampSnd = () => tone(110, .12, .14, 0, 'square');
+  const goodSnd = () => { tone(784, .08, .04); tone(1047, .14, .04, .07); };
+  const badSnd = () => { tone(260, .2, .06, 0, 'sawtooth'); tone(196, .3, .05, .16, 'sawtooth'); };
+  $('soundBtn').onclick = () => { soundOn = !soundOn; $('soundBtn').textContent = 'Sound: ' + (soundOn ? 'on' : 'off'); };
+
+  // ---------- stats ----------
+  const st = { n: 0, harm: 0, cells: [0, 0, 0, 0], hist: [] };
+  function record(c) { st.n++; st.harm += HARM[c]; st.cells[c]++; st.hist.push(st.harm / st.n); }
+  function updateStats() {
+    for (let i = 0; i < 4; i++) $('n' + i).textContent = st.cells[i].toLocaleString();
+    $('sN').textContent = st.n.toLocaleString();
+    $('sH').textContent = st.harm.toLocaleString();
+    const a = st.n ? st.harm / st.n : null;
+    $('sAvg').textContent = a === null ? '—' : a.toFixed(3);
+    $('sK').textContent = a === null ? '—' : Math.round(a * 1000).toLocaleString();
+    $('pAvg').textContent = a === null ? '—' : a.toFixed(2);
+    $('pK').textContent = a === null ? '—' : Math.round(a * 1000).toLocaleString();
+    drawAll();
+  }
+  function hitCell(c) {
+    for (let i = 0; i < 4; i++) $('c' + i).classList.toggle('hit', i === c);
+  }
+
+  // ---------- one essay ----------
+  let busy = false;
+  const strip = $('strip');
+  $('oneBtn').onclick = () => {
+    if (busy) return;
+    busy = true; setControls();
+    const c = essay(), ai = c === 0 || c === 2, flagged = c < 2;
+    const k = Math.floor(Math.random() * TITLES.length);
+    $('eTitle').textContent = TITLES[k];
+    $('eBy').textContent = `by ${NAMES[Math.floor(Math.random() * NAMES.length)]} · English 101`;
+    ['stamp', 'truth', 'verd'].forEach(id => $(id).className = id === 'verd' ? 'verdict' : id);
+    hitCell(-1);
+    const sc = $('scan'); sc.classList.remove('go'); void sc.offsetWidth; sc.classList.add('go'); scanSnd();
+    setTimeout(() => {
+      const s = $('stamp');
+      s.textContent = flagged ? 'FLAGGED: AI' : 'CLEARED';
+      s.className = 'stamp ' + (flagged ? 'fl' : 'cl') + ' on'; stampSnd();
+      setTimeout(() => {
+        const t = $('truth');
+        t.textContent = ai ? 'Actually: written by AI' : 'Actually: the student wrote it';
+        t.className = 'truth ' + (ai ? 'ai' : 'hu') + ' on';
+        const v = $('verd');
+        v.innerHTML = c === 1 ? '<span style="color:var(--red)">False accusation · +10</span>' : c === 2 ? '<span style="color:#a0520e">Missed it · +1</span>' : '<span style="color:var(--hum)">Correct · 0</span>';
+        v.className = 'verdict on';
+        HARM[c] ? badSnd() : goodSnd();
+        record(c); updateStats(); hitCell(c);
+        const ch = document.createElement('div');
+        ch.className = 'chip ' + (c === 1 ? 'f' : c === 2 ? 'm' : 'z');
+        ch.textContent = ['caught · 0', 'false flag · 10', 'missed · 1', 'cleared · 0'][c];
+        strip.appendChild(ch);
+        while (strip.children.length > 10) strip.removeChild(strip.firstChild);
+        if (strip.children.length >= 3) $('oneNote').classList.remove('hidden');
+        busy = false; setControls();
+      }, 600);
+    }, 1000);
+  };
+
+  // ---------- bursts ----------
+  let afterBurst = null;
+  function burst(n, dur, done) {
+    if (busy) return;
+    busy = true; setControls();
+    ['stamp', 'truth', 'verd'].forEach(id => $(id).className = id === 'verd' ? 'verdict' : id);
+    const t0 = performance.now();
+    let made = 0, lastShow = 0;
+    function frame(now) {
+      const k = Math.max(0, Math.min(1, (now - t0) / dur));
+      const want = Math.floor(n * (k < 1 ? Math.pow(k, 1.3) : 1));
+      let last = -1;
+      while (made < want) { last = essay(); record(last); made++; }
+      if (last >= 0 && now - lastShow > 90) {
+        lastShow = now; hitCell(last);
+        $('eTitle').textContent = `Essay #${st.n.toLocaleString()}`;
+        $('eBy').textContent = 'fast-forward…';
+      }
+      updateStats();
+      if (k < 1) { requestAnimationFrame(frame); return; }
+      hitCell(-1);
+      busy = false; setControls();
+      const cb = done || afterBurst; afterBurst = null;
+      if (cb) cb();
+    }
+    requestAnimationFrame(frame);
+  }
+  document.querySelectorAll('.btns button[data-n]').forEach(b => {
+    b.onclick = () => { const n = +b.dataset.n; burst(n, n <= 1000 ? 2800 : 4200); };
+  });
+  $('reset').onclick = () => {
+    if (busy) return;
+    st.n = 0; st.harm = 0; st.cells = [0, 0, 0, 0]; st.hist = [];
+    strip.innerHTML = ''; $('oneNote').classList.add('hidden');
+    updateStats();
+  };
+  function setControls() {
+    $('oneBtn').disabled = busy;
+    document.querySelectorAll('.btns button').forEach(b => b.disabled = busy);
+  }
+
+  // ---------- chart ----------
+  let targetProg = 0;
+  const YMAX = 1.5;
+  function drawChart(cv, showTarget) {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    const L = 42, R = 14, T = 10, B = 22, pw = w - L - R, ph = h - T - B;
+    const y = v => T + ph * (1 - Math.min(YMAX, v) / YMAX);
+    c.font = '700 12px Source Sans 3, sans-serif'; c.textBaseline = 'middle';
+    for (let v = 0; v <= YMAX + 1e-9; v += 0.25) {
+      c.strokeStyle = 'rgba(27,36,64,.07)'; c.beginPath(); c.moveTo(L, y(v)); c.lineTo(L + pw, y(v)); c.stroke();
+      if (Math.abs(v * 2 - Math.round(v * 2)) < 1e-9) { c.fillStyle = '#5b6582'; c.textAlign = 'right'; c.fillText(v.toFixed(1), L - 8, y(v)); }
+    }
+    const n = st.hist.length, xmax = Math.max(10, n);
+    c.fillStyle = '#5b6582'; c.textAlign = 'right'; c.fillText(xmax.toLocaleString() + ' essays', L + pw, h - 8);
+    c.textAlign = 'left'; c.fillText('harm per essay', L + 6, T + 8);
+    if (showTarget && targetProg > 0) {
+      c.save(); c.strokeStyle = '#b7791f'; c.lineWidth = 2.5; c.setLineDash([8, 6]);
+      c.beginPath(); c.moveTo(L, y(EV)); c.lineTo(L + pw * targetProg, y(EV)); c.stroke(); c.restore();
+      if (targetProg >= 1) { c.fillStyle = '#b7791f'; c.font = '800 14px Source Sans 3, sans-serif'; c.textAlign = 'right'; c.fillText('E = 0.44 per essay', L + pw - 4, y(EV) - 13); }
+    }
+    if (!n) return;
+    c.save(); c.beginPath(); c.rect(L, T, pw + R, ph); c.clip();
+    const stp = Math.max(1, Math.floor(n / (pw * 1.5)));
+    c.strokeStyle = '#d1242f'; c.lineWidth = 2.5; c.lineJoin = 'round'; c.beginPath();
+    for (let i = 0; i < n; i += stp) { const x = L + pw * (i + 1) / xmax; i === 0 ? c.moveTo(x, y(st.hist[i])) : c.lineTo(x, y(st.hist[i])); }
+    const xl = L + pw * n / xmax, yl = y(st.hist[n - 1]); c.lineTo(xl, yl); c.stroke();
+    c.fillStyle = '#d1242f'; c.beginPath(); c.arc(xl, yl, 5, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+  function drawAll() { drawChart($('chart1'), false); drawChart($('chart2'), true); }
+  window.addEventListener('resize', drawAll);
+
+  // ---------- chalkboard ----------
+  const MAXSTEP = 7;
+  const CAPS = [
+    "Same question, now on paper, with a grid of four squares. Click <b>Next</b> for each step.",
+    "<b>Step 1 · Draw the grid.</b> Columns are the truth: AI or human. Rows are what the detector said: flagged or not flagged. Each square gets a little box in its corner for its probability.",
+    "<b>Step 2 · Put the harm in each square.</b> Catching an AI essay or clearing a student's own essay does no harm: 0. A false accusation (human, flagged) is 10. A miss (AI, not flagged) is 1.",
+    "<b>Step 3 · Off to the side, find the four probabilities.</b> Each square is an 'and': multiply. AI and flagged: 0.2 × 0.8. Human and flagged: 0.8 × 0.05. And so on. The four must add to 1.",
+    "<b>Step 4 · Write each probability in its square's corner box.</b>",
+    "<b>Step 5 · In each square, harm × probability.</b> The two zero squares give 0 no matter what. Only the two mistake squares count: 10 · 0.04 = 0.4 and 1 · 0.04 = 0.04.",
+    "<b>Step 6 · Add the four squares.</b> The expected harm is <b>0.44 points per essay</b>.",
+    "<b>Step 7 · Scale up.</b> For 1,000 essays: 0.44 × 1,000 = <b>440 points</b> of harm."
+  ];
+  const SIDE = { 0: 'l0', 1: 'l1', 2: 'l2', 3: 'l3' };
+  let bStep = 0, flashT = null;
+  const rvs = [...document.querySelectorAll('.board .rv')];
+  function setBoard(s) {
+    bStep = s;
+    rvs.forEach(el => el.classList.toggle('on', +el.dataset.s <= s));
+    $('cap').innerHTML = CAPS[s];
+    clearTimeout(flashT); lightSq(null);
+    if (s === 4) {     // walk each probability from the side into its box
+      let i = 0;
+      (function nx() { lightSq(i < 4 ? i : null); if (i++ < 4) flashT = setTimeout(nx, 800); })();
+    }
+    updateNav();
+  }
+  function lightSq(i) {
+    for (let k = 0; k < 4; k++) { $('q' + k).classList.toggle('lit', k === i); $(SIDE[k]).classList.toggle('lit', k === i); }
+  }
+
+  // ---------- gut check ----------
+  let guess = null;
+  document.querySelectorAll('.choice').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.choice').forEach(x => x.classList.toggle('on', x === b));
+      guess = b.textContent;
+    };
+  });
+
+  // ---------- payoff ----------
+  function animateTarget() {
+    const t0 = performance.now();
+    (function f(now) {
+      targetProg = Math.max(0, Math.min(1, (now - t0) / 1100));
+      drawAll();
+      if (targetProg < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  function enterPayoff() {
+    targetProg = 0;
+    $('pGuess').textContent = guess ? `Your gut said ${guess} points per 1,000 essays.` : '';
+    if (busy) afterBurst = animateTarget;
+    else if (st.n < 5000) burst(10000, 4200, animateTarget);
+    else animateTarget();
+  }
+
+  // ---------- navigation ----------
+  const scenes = [...document.querySelectorAll('.scene')];
+  const BOARD = 4, PAYOFF = 5;
+  let cur = 0;
+  scenes.forEach((_, i) => {
+    const d = document.createElement('button');
+    d.className = 'dot'; d.setAttribute('aria-label', 'Scene ' + (i + 1));
+    d.onclick = () => show(i, false);
+    $('dots').appendChild(d);
+  });
+  function show(i, fromBack) {
+    cur = i;
+    scenes.forEach((s, j) => s.classList.toggle('active', j === i));
+    [...$('dots').children].forEach((d, j) => d.classList.toggle('on', j === i));
+    if (i !== BOARD) { clearTimeout(flashT); lightSq(null); }
+    if (i === BOARD) setBoard(fromBack ? MAXSTEP : 0);
+    if (i === PAYOFF) enterPayoff();
+    updateNav();
+    requestAnimationFrame(drawAll);
+  }
+  function updateNav() {
+    $('backBtn').disabled = cur === 0;
+    $('nextBtn').disabled = cur === scenes.length - 1;
+    $('nextBtn').textContent = (cur === BOARD && bStep < MAXSTEP) ? 'Next step →' : 'Next →';
+  }
+  function next() {
+    if (cur === BOARD && bStep < MAXSTEP) { setBoard(bStep + 1); return; }
+    if (cur < scenes.length - 1) show(cur + 1, false);
+  }
+  function back() {
+    if (cur === BOARD && bStep > 0) { setBoard(bStep - 1); return; }
+    if (cur > 0) show(cur - 1, true);
+  }
+  $('nextBtn').onclick = next;
+  $('backBtn').onclick = back;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); back(); }
+  });
+
+  show(0, false);
+  updateStats();
+})();
+</script>
+</body>
+</html>
